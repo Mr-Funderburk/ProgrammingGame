@@ -1,0 +1,938 @@
+import {
+  CURRICULUM_LEVELS,
+  DIRECTIONS,
+  COMMAND_META,
+  SENSOR_LABELS,
+  UNTIL_LABELS
+} from "./levels/curriculum.js";
+import { initLevelBuilder } from "./levels/builder.js";
+import { IsometricRenderer } from "./engine/renderer.js";
+import {
+  createSimulationState,
+  resetSimState,
+  updateRoverTween,
+  checkWinCondition,
+  buildStepExecutor
+} from "./engine/simulation.js";
+import { playSfx, toggleSound } from "./utils/audio.js";
+import {
+  loadProgressData,
+  saveLevelStars,
+  saveLevelProgram,
+  copyToClipboard
+} from "./utils/storage.js";
+
+// =========================================================================
+// APPLICATION STATE
+// =========================================================================
+const levels = [...CURRICULUM_LEVELS];
+const sim = createSimulationState();
+const { levelStars, savedPrograms } = loadProgressData();
+
+let currentLevelIndex = 0;
+let programQueue = [];
+let functionF1Body = [];
+let functionF2Body = [];
+let activeTarget = "MAIN"; // "MAIN" | "F1" | "F2"
+
+let isRunning = false;
+let runTimer = null;
+let activeExecutionIndex = -1;
+let activeSubExecutionIndex = -1;
+let stepCursor = null;
+let dragState = null;
+
+// =========================================================================
+// DOM REFERENCES
+// =========================================================================
+const levelSelectEl = document.getElementById("levelSelect");
+const boardGridTitleEl = document.getElementById("boardGridTitle");
+const missionStarBadgeEl = document.getElementById("missionStarBadge");
+const totalStarsLabelEl = document.getElementById("totalStarsLabel");
+const missionHintEl = document.getElementById("missionHint");
+
+const isoCanvasEl = document.getElementById("isoCanvas");
+const btnRotateLeft = document.getElementById("btnRotateLeft");
+const btnRotateRight = document.getElementById("btnRotateRight");
+const btnZoomOut = document.getElementById("btnZoomOut");
+const btnZoomReset = document.getElementById("btnZoomReset");
+const btnZoomIn = document.getElementById("btnZoomIn");
+
+const valPosEl = document.getElementById("valPos");
+const valElevEl = document.getElementById("valElev");
+const valDirEl = document.getElementById("valDir");
+const valGoalsEl = document.getElementById("valGoals");
+const valKeycardEl = document.getElementById("valKeycard");
+const valStackEl = document.getElementById("valStack");
+const valSensorEl = document.getElementById("valSensor");
+const valBlockCountEl = document.getElementById("valBlockCount");
+const stepCounterLabelEl = document.getElementById("stepCounterLabel");
+
+const activeTargetBadgeEl = document.getElementById("activeTargetBadge");
+const btnLoopCmd = document.getElementById("btnLoopCmd");
+const btnCallF1Cmd = document.getElementById("btnCallF1Cmd");
+const btnCallF2Cmd = document.getElementById("btnCallF2Cmd");
+const btnCondCmd = document.getElementById("btnCondCmd");
+const btnRepeatUntilCmd = document.getElementById("btnRepeatUntilCmd");
+
+const f1SectionEl = document.getElementById("f1Section");
+const f1ListEl = document.getElementById("f1List");
+const btnTargetF1 = document.getElementById("btnTargetF1");
+const f2SectionEl = document.getElementById("f2Section");
+const f2ListEl = document.getElementById("f2List");
+const btnTargetF2 = document.getElementById("btnTargetF2");
+const btnTargetMain = document.getElementById("btnTargetMain");
+const queueListEl = document.getElementById("queueList");
+const queueCountLabelEl = document.getElementById("queueCountLabel");
+
+const btnRun = document.getElementById("btnRun");
+const btnStep = document.getElementById("btnStep");
+const btnReset = document.getElementById("btnReset");
+const btnClear = document.getElementById("btnClear");
+const statusBannerEl = document.getElementById("statusBanner");
+
+const guideModalEl = document.getElementById("guideModal");
+const btnOpenGuide = document.getElementById("btnOpenGuide");
+const btnCloseGuide = document.getElementById("btnCloseGuide");
+
+const progressModalEl = document.getElementById("progressModal");
+const btnStarsReport = document.getElementById("btnStarsReport");
+const btnCloseProgress = document.getElementById("btnCloseProgress");
+const progressSummaryHeaderEl = document.getElementById("progressSummaryHeader");
+const progressListEl = document.getElementById("progressList");
+const btnCopyProgressReport = document.getElementById("btnCopyProgressReport");
+const btnToggleSound = document.getElementById("btnToggleSound");
+
+const renderer = new IsometricRenderer(isoCanvasEl, (zoom) => {
+  btnZoomReset.textContent = `${Math.round(zoom * 100)}%`;
+});
+
+// =========================================================================
+// PROGRESS & BLOCK HELPERS
+// =========================================================================
+function persistCurrentProgram() {
+  saveLevelProgram(savedPrograms, levels[currentLevelIndex], programQueue, functionF1Body, functionF2Body);
+}
+
+function countTotalBlocks() {
+  const countList = (list) => {
+    let sum = 0;
+    for (const item of list) {
+      sum += 1;
+      if (item && Array.isArray(item.body)) sum += item.body.length;
+    }
+    return sum;
+  };
+  return countList(programQueue) + countList(functionF1Body) + countList(functionF2Body);
+}
+
+function renderMissionStarBadge() {
+  const level = levels[currentLevelIndex];
+  const earned = level.isCustom ? 0 : levelStars[level.id] || 0;
+  const starStr = "★".repeat(earned) + "☆".repeat(3 - earned);
+  missionStarBadgeEl.textContent = `PAR: ${level.parBlocks} BLOCKS • ${starStr}`;
+}
+
+function renderTotalStarsHeader() {
+  const curriculumCount = CURRICULUM_LEVELS.length;
+  let earnedSum = 0;
+  for (const lvl of CURRICULUM_LEVELS) {
+    earnedSum += levelStars[lvl.id] || 0;
+  }
+  totalStarsLabelEl.textContent = `★ ${earnedSum} / ${curriculumCount * 3}`;
+}
+
+function populateLevelSelect() {
+  levelSelectEl.innerHTML = "";
+  levels.forEach((lvl, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx;
+    const stars = lvl.isCustom ? 0 : levelStars[lvl.id] || 0;
+    opt.textContent = stars > 0 ? `${lvl.title} (${"★".repeat(stars)})` : lvl.title;
+    levelSelectEl.appendChild(opt);
+  });
+}
+
+// =========================================================================
+// LEVEL LOADING & SIMULATION RESET
+// =========================================================================
+function loadLevel(index, clearQueue = true) {
+  currentLevelIndex = index;
+  const level = levels[index];
+  const gridSize = level.grid.length;
+  levelSelectEl.value = index;
+  boardGridTitleEl.innerHTML = `Isometric Telemetry Grid (${gridSize}&times;${gridSize})`;
+  missionHintEl.textContent = level.hint;
+
+  btnLoopCmd.style.display = level.allowLoop ? "flex" : "none";
+  btnCallF1Cmd.style.display = level.allowFunction ? "flex" : "none";
+  btnCallF2Cmd.style.display = level.allowFunction ? "flex" : "none";
+  f1SectionEl.classList.toggle("is-hidden", !level.allowFunction);
+  f2SectionEl.classList.toggle("is-hidden", !level.allowFunction);
+  btnCondCmd.style.display = level.allowConditional ? "flex" : "none";
+  btnRepeatUntilCmd.style.display = level.allowRepeatUntil ? "flex" : "none";
+
+  renderMissionStarBadge();
+  renderTotalStarsHeader();
+
+  if (clearQueue) {
+    const saved = !level.isCustom ? savedPrograms[level.id] : null;
+    if (saved && Array.isArray(saved.main)) {
+      programQueue = structuredClone(saved.main);
+      functionF1Body = Array.isArray(saved.f1) ? structuredClone(saved.f1) : [];
+      functionF2Body = Array.isArray(saved.f2) ? structuredClone(saved.f2) : [];
+    } else {
+      programQueue = [];
+      functionF1Body = [];
+      functionF2Body = [];
+    }
+    setActiveTarget("MAIN");
+    renderQueue();
+  }
+  resetSimulation();
+}
+
+function resetSimulation() {
+  stopExecutionLoop();
+  const level = levels[currentLevelIndex];
+  resetSimState(sim, level);
+
+  activeExecutionIndex = -1;
+  activeSubExecutionIndex = -1;
+  renderQueue();
+  updateStateMonitor();
+  setStatus(`Ready on ${level.title}. Build an algorithm and press Run.`, "neutral");
+}
+
+// =========================================================================
+// STATE MONITOR & STATUS BANNER
+// =========================================================================
+function updateStateMonitor() {
+  const { rover, boardGrid, gridSize, activatedGoals, hasKeycard, activeStackLabel, stepsExecuted } = sim;
+  valPosEl.textContent = `(${rover.x}, ${rover.y})`;
+  valElevEl.textContent = `Level ${rover.z}`;
+  valDirEl.textContent = DIRECTIONS[rover.dir].name;
+
+  let totalGoals = 0;
+  let hasGateInLevel = false;
+  let hasKeyInLevel = false;
+  for (let y = 0; y < gridSize; y++) {
+    for (let x = 0; x < gridSize; x++) {
+      const t = boardGrid[y][x].t;
+      if (t === 9) totalGoals++;
+      if (t === 5) hasGateInLevel = true;
+      if (t === 4) hasKeyInLevel = true;
+    }
+  }
+
+  valGoalsEl.textContent = `${activatedGoals.size} / ${totalGoals}`;
+  valKeycardEl.textContent =
+    hasKeyInLevel || hasGateInLevel || hasKeycard ? (hasKeycard ? "COLLECTED" : "MISSING") : "N/A";
+  valKeycardEl.style.color = hasKeycard ? "#facc15" : "#38bdf8";
+  valStackEl.textContent = activeStackLabel;
+  stepCounterLabelEl.textContent = `STEP: ${stepsExecuted}`;
+  valBlockCountEl.textContent = String(countTotalBlocks());
+
+  const curCell = boardGrid[rover.y] && boardGrid[rover.y][rover.x];
+  if (curCell) {
+    const typeNames = {
+      0: `Ground (Z${curCell.h})`,
+      3: "Cyan Sensor Pad",
+      4: "Keycard Tile",
+      5: hasKeycard ? "Unlocked Gate" : "Locked Gate",
+      6: "Quantum Teleporter",
+      9: activatedGoals.has(`${rover.x},${rover.y}`) ? "Beacon (ACTIVE)" : "Beacon Pad"
+    };
+    valSensorEl.textContent = typeNames[curCell.t] || `Level Z${curCell.h}`;
+  }
+}
+
+function setStatus(message, tone = "neutral", showNextBtn = false) {
+  statusBannerEl.className = "status-banner";
+  if (tone === "success") statusBannerEl.classList.add("success");
+  else if (tone === "error") statusBannerEl.classList.add("error");
+  else if (tone === "running") statusBannerEl.classList.add("running");
+
+  statusBannerEl.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = message;
+  statusBannerEl.appendChild(span);
+
+  if (showNextBtn && currentLevelIndex < levels.length - 1) {
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "next-mission-btn";
+    nextBtn.textContent = "Next Mission →";
+    nextBtn.addEventListener("click", () => loadLevel(currentLevelIndex + 1, true));
+    statusBannerEl.appendChild(nextBtn);
+  }
+}
+
+// =========================================================================
+// COMMAND QUEUE & DRAG/DROP BUILDER
+// =========================================================================
+function getTargetArray() {
+  if (!levels[currentLevelIndex].allowFunction) return programQueue;
+  if (activeTarget === "F1") return functionF1Body;
+  if (activeTarget === "F2") return functionF2Body;
+  return programQueue;
+}
+
+function setActiveTarget(target) {
+  activeTarget = target;
+  const isMain = target === "MAIN";
+  const isF1 = target === "F1";
+  const isF2 = target === "F2";
+  btnTargetMain.classList.toggle("active-target", isMain);
+  btnTargetF1.classList.toggle("active-target", isF1);
+  btnTargetF2.classList.toggle("active-target", isF2);
+  queueListEl.classList.toggle("selected-container", isMain);
+  f1SectionEl.classList.toggle("selected-container", isF1);
+  f2SectionEl.classList.toggle("selected-container", isF2);
+  activeTargetBadgeEl.textContent = `TARGET: ${target}`;
+}
+
+function addCommand(cmd) {
+  if (isRunning) return;
+  const arr = getTargetArray();
+  if ((cmd === "CALL_F1" && activeTarget === "F1") || (cmd === "CALL_F2" && activeTarget === "F2")) {
+    setStatus(`${activeTarget} cannot call itself directly.`, "error");
+    return;
+  }
+  if (arr.length >= 24) {
+    setStatus("Maximum 24 blocks reached in this sequence.", "error");
+    return;
+  }
+  arr.push(cmd);
+  persistCurrentProgram();
+  renderQueue();
+  updateStateMonitor();
+}
+
+function addContainerBlock(type) {
+  if (isRunning) return;
+  const arr = getTargetArray();
+  if (arr.length >= 24) {
+    setStatus("Maximum 24 blocks reached in this sequence.", "error");
+    return;
+  }
+  if (type === "LOOP") arr.push({ type: "LOOP", count: 3, body: ["FORWARD"] });
+  else if (type === "COND") arr.push({ type: "COND", sensor: "ON_SENSOR", body: ["RIGHT"] });
+  else if (type === "UNTIL") arr.push({ type: "UNTIL", sensor: "AT_BEACON", body: ["FORWARD"] });
+
+  persistCurrentProgram();
+  renderQueue();
+  updateStateMonitor();
+}
+
+function moveArrayItem(arr, idx, delta) {
+  const targetIdx = idx + delta;
+  if (targetIdx < 0 || targetIdx >= arr.length) return;
+  [arr[idx], arr[targetIdx]] = [arr[targetIdx], arr[idx]];
+  persistCurrentProgram();
+  renderQueue();
+}
+
+function attachDragReorderHandlers(el, arr, idx) {
+  if (isRunning) return;
+  el.draggable = true;
+  el.classList.add("is-draggable-block");
+
+  el.addEventListener("dragstart", (e) => {
+    e.stopPropagation();
+    dragState = { arr, fromIdx: idx };
+    el.classList.add("is-dragging");
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", String(idx));
+    }
+  });
+
+  el.addEventListener("dragend", (e) => {
+    e.stopPropagation();
+    el.classList.remove("is-dragging");
+    document
+      .querySelectorAll(".drag-over-above, .drag-over-below")
+      .forEach((node) => node.classList.remove("drag-over-above", "drag-over-below"));
+    dragState = null;
+  });
+
+  el.addEventListener("dragover", (e) => {
+    if (!dragState || dragState.arr !== arr || dragState.fromIdx === idx) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = el.getBoundingClientRect();
+    const isTopHalf = e.clientY < rect.top + rect.height * 0.5;
+    el.classList.toggle("drag-over-above", isTopHalf);
+    el.classList.toggle("drag-over-below", !isTopHalf);
+  });
+
+  el.addEventListener("dragleave", (e) => {
+    e.stopPropagation();
+    el.classList.remove("drag-over-above", "drag-over-below");
+  });
+
+  el.addEventListener("drop", (e) => {
+    if (!dragState || dragState.arr !== arr) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = el.getBoundingClientRect();
+    const isTopHalf = e.clientY < rect.top + rect.height * 0.5;
+    el.classList.remove("drag-over-above", "drag-over-below");
+
+    const fromIdx = dragState.fromIdx;
+    if (fromIdx === idx) return;
+
+    let insertIdx = isTopHalf ? idx : idx + 1;
+    const [moved] = arr.splice(fromIdx, 1);
+    if (fromIdx < insertIdx) insertIdx -= 1;
+    arr.splice(insertIdx, 0, moved);
+
+    dragState = null;
+    persistCurrentProgram();
+    renderQueue();
+  });
+}
+
+function createBlockActionButtons(arr, idx) {
+  const wrap = document.createElement("div");
+  wrap.className = "block-actions";
+
+  const upBtn = document.createElement("button");
+  upBtn.type = "button";
+  upBtn.className = "reorder-btn";
+  upBtn.title = "Move Block Up";
+  upBtn.textContent = "▲";
+  upBtn.disabled = isRunning || idx === 0;
+  upBtn.addEventListener("click", () => moveArrayItem(arr, idx, -1));
+
+  const downBtn = document.createElement("button");
+  downBtn.type = "button";
+  downBtn.className = "reorder-btn";
+  downBtn.title = "Move Block Down";
+  downBtn.textContent = "▼";
+  downBtn.disabled = isRunning || idx === arr.length - 1;
+  downBtn.addEventListener("click", () => moveArrayItem(arr, idx, 1));
+
+  const delBtn = document.createElement("button");
+  delBtn.type = "button";
+  delBtn.className = "remove-step-btn";
+  delBtn.title = "Remove Block";
+  delBtn.textContent = "✕";
+  delBtn.disabled = isRunning;
+  delBtn.addEventListener("click", () => {
+    if (isRunning) return;
+    arr.splice(idx, 1);
+    persistCurrentProgram();
+    renderQueue();
+    updateStateMonitor();
+  });
+
+  wrap.appendChild(upBtn);
+  wrap.appendChild(downBtn);
+  wrap.appendChild(delBtn);
+  return wrap;
+}
+
+function renderSequenceList(containerEl, listArr, listTarget = "MAIN") {
+  const isMainQueue = listTarget === "MAIN";
+  containerEl.innerHTML = "";
+  
+  if (listArr.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "queue-empty";
+    empty.textContent = isMainQueue
+      ? "No commands queued yet. Click commands above to build your algorithm."
+      : "Empty subroutine. Click 'Edit F1' or 'Edit F2' then add commands.";
+    containerEl.appendChild(empty);
+    return;
+  }
+
+  listArr.forEach((item, index) => {
+    const isCurrentMain = isMainQueue && index === activeExecutionIndex;
+
+    if (typeof item === "string") {
+      const meta = COMMAND_META[item] || { label: item, color: "#38bdf8" };
+      const row = document.createElement("div");
+      row.className = `queue-item${isCurrentMain ? " is-executing" : ""}`;
+
+      const left = document.createElement("div");
+      left.className = "queue-item-left";
+      left.innerHTML = `
+        <span class="drag-grip" title="Drag to reorder">&#8942;&#8942;</span>
+        <span class="step-index">${index + 1}</span>
+        <span class="cmd-dot" style="background:${meta.color};"></span>
+        <span>${meta.label}</span>
+      `;
+
+      row.appendChild(left);
+      row.appendChild(createBlockActionButtons(listArr, index));
+      attachDragReorderHandlers(row, listArr, index);
+      containerEl.appendChild(row);
+    } else if (item && (item.type === "LOOP" || item.type === "COND" || item.type === "UNTIL")) {
+      const block = document.createElement("div");
+      const blockClass =
+        item.type === "LOOP" ? "loop-block" : item.type === "COND" ? "cond-block" : "until-block";
+      block.className = `${blockClass}${isCurrentMain ? " is-executing" : ""}`;
+
+      const header = document.createElement("div");
+      header.className = "loop-header";
+
+      const title = document.createElement("div");
+      title.className =
+        item.type === "LOOP" ? "loop-title" : item.type === "COND" ? "cond-title" : "until-title";
+
+      const gripSpan = document.createElement("span");
+      gripSpan.className = "drag-grip";
+      gripSpan.title = "Drag to reorder";
+      gripSpan.innerHTML = "&#8942;&#8942;";
+      title.appendChild(gripSpan);
+
+      const stepSpan = document.createElement("span");
+      stepSpan.className = "step-index";
+      stepSpan.textContent = String(index + 1);
+      title.appendChild(stepSpan);
+
+      if (item.type === "LOOP") {
+        const lbl = document.createElement("span");
+        lbl.textContent = "Repeat";
+        const sel = document.createElement("select");
+        sel.className = "loop-count-select";
+        for (let c = 2; c <= 12; c++) {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = `${c}×`;
+          if (item.count === c) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener("change", () => {
+          item.count = Number(sel.value) || 2;
+          persistCurrentProgram();
+        });
+        title.appendChild(lbl);
+        title.appendChild(sel);
+      } else if (item.type === "COND") {
+        const lbl = document.createElement("span");
+        lbl.textContent = "IF";
+        const sel = document.createElement("select");
+        sel.className = "cond-sensor-select";
+        Object.entries(SENSOR_LABELS).forEach(([k, text]) => {
+          const opt = document.createElement("option");
+          opt.value = k;
+          opt.textContent = text;
+          if (item.sensor === k) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener("change", () => {
+          item.sensor = sel.value;
+          persistCurrentProgram();
+        });
+        title.appendChild(lbl);
+        title.appendChild(sel);
+      } else if (item.type === "UNTIL") {
+        const lbl = document.createElement("span");
+        lbl.textContent = "Until";
+        const sel = document.createElement("select");
+        sel.className = "until-sensor-select";
+        Object.entries(UNTIL_LABELS).forEach(([k, text]) => {
+          const opt = document.createElement("option");
+          opt.value = k;
+          opt.textContent = text;
+          if (item.sensor === k) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener("change", () => {
+          item.sensor = sel.value;
+          persistCurrentProgram();
+        });
+        title.appendChild(lbl);
+        title.appendChild(sel);
+      }
+
+      header.appendChild(title);
+      header.appendChild(createBlockActionButtons(listArr, index));
+      block.appendChild(header);
+
+      const bodyDiv = document.createElement("div");
+      bodyDiv.className =
+        item.type === "LOOP" ? "loop-body" : item.type === "COND" ? "cond-body" : "until-body";
+
+      item.body.forEach((subCmd, subIdx) => {
+        const subMeta = COMMAND_META[subCmd] || { label: subCmd, color: "#38bdf8" };
+        const subRow = document.createElement("div");
+        const isSubExec = isCurrentMain && subIdx === activeSubExecutionIndex;
+        subRow.className = `loop-sub-item${isSubExec ? " is-sub-executing" : ""}`;
+        subRow.innerHTML = `
+          <div class="queue-item-left">
+            <span class="drag-grip" title="Drag to reorder">&#8942;&#8942;</span>
+            <span class="cmd-dot" style="background:${subMeta.color};"></span>
+            <span>${subMeta.label}</span>
+          </div>
+        `;
+        subRow.appendChild(createBlockActionButtons(item.body, subIdx));
+        attachDragReorderHandlers(subRow, item.body, subIdx);
+        bodyDiv.appendChild(subRow);
+      });
+
+      const addBar = document.createElement("div");
+      addBar.className = "loop-add-bar";
+      const miniOptions = [
+        { cmd: "FORWARD", text: "+Fwd" },
+        { cmd: "JUMP", text: "+Jump" },
+        { cmd: "LEFT", text: "+Left" },
+        { cmd: "RIGHT", text: "+Right" },
+        { cmd: "PULSE", text: "+Pulse" }
+      ];
+      if (levels[currentLevelIndex].allowFunction) {
+        if (listTarget !== "F1") miniOptions.push({ cmd: "CALL_F1", text: "+F1" });
+        if (listTarget !== "F2") miniOptions.push({ cmd: "CALL_F2", text: "+F2" });
+      }
+
+      miniOptions.forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "loop-mini-btn";
+        btn.textContent = opt.text;
+        btn.disabled = isRunning;
+        btn.addEventListener("click", () => {
+          if (isRunning || item.body.length >= 8) return;
+          item.body.push(opt.cmd);
+          persistCurrentProgram();
+          renderQueue();
+          updateStateMonitor();
+        });
+        addBar.appendChild(btn);
+      });
+
+      bodyDiv.appendChild(addBar);
+      block.appendChild(bodyDiv);
+      attachDragReorderHandlers(block, listArr, index);
+      containerEl.appendChild(block);
+    }
+  });
+}
+
+function renderQueue() {
+  renderSequenceList(queueListEl, programQueue, "MAIN");
+  if (levels[currentLevelIndex].allowFunction) {
+    renderSequenceList(f1ListEl, functionF1Body, "F1");
+    renderSequenceList(f2ListEl, functionF2Body, "F2");
+  }
+  const total = countTotalBlocks();
+  queueCountLabelEl.textContent = `${total} block${total === 1 ? "" : "s"}`;
+}
+
+// =========================================================================
+// EXECUTION CONTROLLER (RUN / STEP / VICTORY)
+// =========================================================================
+function handleMissionVictory() {
+  const level = levels[currentLevelIndex];
+  const used = countTotalBlocks();
+  const starsEarned = used <= level.parBlocks ? 3 : used <= level.parBlocks + 2 ? 2 : 1;
+
+  if (!level.isCustom) {
+    const prevBest = levelStars[level.id] || 0;
+    if (starsEarned > prevBest) {
+      levelStars[level.id] = starsEarned;
+      saveLevelStars(levelStars);
+      populateLevelSelect();
+      levelSelectEl.value = currentLevelIndex;
+    }
+  }
+
+  renderMissionStarBadge();
+  renderTotalStarsHeader();
+  playSfx("WIN");
+
+  const efficiencyNote =
+    starsEarned === 3
+      ? `3★ PAR MASTERED (${used}/${level.parBlocks} blocks)!`
+      : `${starsEarned}★ SOLVED (${used} blocks vs Par ${level.parBlocks} — try Loops/Functions for 3★!).`;
+  setStatus(`Mission Complete! ${efficiencyNote}`, "success", true);
+}
+
+function stopExecutionLoop() {
+  isRunning = false;
+  if (runTimer) {
+    clearTimeout(runTimer);
+    runTimer = null;
+  }
+  stepCursor = null;
+  btnRun.disabled = false;
+  btnStep.disabled = false;
+}
+
+function createExecutor() {
+  return buildStepExecutor({
+    sim,
+    programQueue,
+    functionF1Body,
+    functionF2Body,
+    onHighlight: (mainIdx, subIdx) => {
+      activeExecutionIndex = mainIdx;
+      activeSubExecutionIndex = subIdx;
+      renderQueue();
+    },
+    onUpdateUI: updateStateMonitor,
+    onStatus: setStatus
+  });
+}
+
+function runFullProgram() {
+  if (isRunning) return;
+  if (programQueue.length === 0) {
+    setStatus("Add at least one command block before pressing Run.", "error");
+    return;
+  }
+
+  resetSimulation();
+  stepCursor = createExecutor();
+  if (!stepCursor) return;
+
+  isRunning = true;
+  btnRun.disabled = true;
+  btnStep.disabled = true;
+
+  const tick = () => {
+    if (!isRunning || !stepCursor) return;
+    const outcome = stepCursor();
+    if (outcome === "WIN") {
+      activeExecutionIndex = -1;
+      activeSubExecutionIndex = -1;
+      sim.activeStackLabel = "COMPLETE";
+      renderQueue();
+      updateStateMonitor();
+      stopExecutionLoop();
+      handleMissionVictory();
+    } else if (outcome === "ERROR") {
+      sim.activeStackLabel = "HALTED";
+      updateStateMonitor();
+      stopExecutionLoop();
+    } else if (outcome === "DONE") {
+      activeExecutionIndex = -1;
+      activeSubExecutionIndex = -1;
+      sim.activeStackLabel = "FINISHED";
+      renderQueue();
+      updateStateMonitor();
+      stopExecutionLoop();
+      if (checkWinCondition(sim)) {
+        handleMissionVictory();
+      } else {
+        setStatus("Program finished, but not all Beacon Pads were pulsed.", "error");
+      }
+    } else {
+      runTimer = setTimeout(tick, Math.max(110, 440 / sim.execSpeed));
+    }
+  };
+
+  runTimer = setTimeout(tick, 140);
+}
+
+function stepSingleInstruction() {
+  if (isRunning) return;
+  if (programQueue.length === 0) {
+    setStatus("Add commands first before stepping.", "error");
+    return;
+  }
+  if (!stepCursor) {
+    resetSimulation();
+    stepCursor = createExecutor();
+    if (!stepCursor) return;
+  }
+  const outcome = stepCursor();
+  if (outcome === "WIN") {
+    stepCursor = null;
+    activeExecutionIndex = -1;
+    activeSubExecutionIndex = -1;
+    sim.activeStackLabel = "COMPLETE";
+    renderQueue();
+    updateStateMonitor();
+    handleMissionVictory();
+  } else if (outcome === "ERROR") {
+    stepCursor = null;
+    sim.activeStackLabel = "HALTED";
+    updateStateMonitor();
+  } else if (outcome === "DONE") {
+    stepCursor = null;
+    activeExecutionIndex = -1;
+    activeSubExecutionIndex = -1;
+    sim.activeStackLabel = "FINISHED";
+    renderQueue();
+    updateStateMonitor();
+    if (checkWinCondition(sim)) {
+      handleMissionVictory();
+    } else {
+      setStatus("End of program reached — Beacon Pad not activated.", "error");
+    }
+  }
+}
+
+// =========================================================================
+// TEACHER PROGRESS MODAL
+// =========================================================================
+function openProgressReportModal() {
+  let solvedCount = 0;
+  let totalStars = 0;
+  progressListEl.innerHTML = "";
+
+  CURRICULUM_LEVELS.forEach((lvl) => {
+    const stars = levelStars[lvl.id] || 0;
+    if (stars > 0) solvedCount++;
+    totalStars += stars;
+
+    const row = document.createElement("div");
+    row.className = "progress-row";
+    row.innerHTML = `
+      <span>${lvl.title}</span>
+      <span class="${stars > 0 ? "progress-stars-earned" : "progress-stars-none"}">
+        ${stars > 0 ? "★".repeat(stars) + "☆".repeat(3 - stars) : "Unsolved"}
+      </span>
+    `;
+    progressListEl.appendChild(row);
+  });
+
+  progressSummaryHeaderEl.textContent = `Curriculum Progress: ${solvedCount} / ${CURRICULUM_LEVELS.length} Missions Solved • ${totalStars} / ${CURRICULUM_LEVELS.length * 3} Stars Earned`;
+  progressModalEl.classList.add("open");
+}
+
+// =========================================================================
+// EVENT BINDINGS & BOOTSTRAP
+// =========================================================================
+function init() {
+  const builderModal = initLevelBuilder({
+    copyText: copyToClipboard,
+    onLaunchCustomLevel: (customLvl) => {
+      const existingIdx = levels.findIndex((l) => l.isCustom);
+      let targetIdx;
+      if (existingIdx >= 0) {
+        levels[existingIdx] = customLvl;
+        targetIdx = existingIdx;
+      } else {
+        levels.push(customLvl);
+        targetIdx = levels.length - 1;
+      }
+      populateLevelSelect();
+      loadLevel(targetIdx, true);
+    }
+  });
+
+  levelSelectEl.addEventListener("change", () => {
+    loadLevel(Number(levelSelectEl.value) || 0, true);
+  });
+
+  document.querySelectorAll("[data-cmd]").forEach((btn) => {
+    btn.addEventListener("click", () => addCommand(btn.getAttribute("data-cmd")));
+  });
+
+  btnLoopCmd.addEventListener("click", () => addContainerBlock("LOOP"));
+  btnCallF1Cmd.addEventListener("click", () => addCommand("CALL_F1"));
+  btnCallF2Cmd.addEventListener("click", () => addCommand("CALL_F2"));
+  btnCondCmd.addEventListener("click", () => addContainerBlock("COND"));
+  btnRepeatUntilCmd.addEventListener("click", () => addContainerBlock("UNTIL"));
+
+  btnTargetMain.addEventListener("click", () => setActiveTarget("MAIN"));
+  btnTargetF1.addEventListener("click", () => setActiveTarget("F1"));
+  btnTargetF2.addEventListener("click", () => setActiveTarget("F2"));
+
+  document.querySelectorAll(".speed-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sim.execSpeed = Number(btn.getAttribute("data-speed")) || 1;
+      document.querySelectorAll(".speed-btn").forEach((b) => b.classList.remove("active-speed"));
+      btn.classList.add("active-speed");
+    });
+  });
+
+  btnRun.addEventListener("click", runFullProgram);
+  btnStep.addEventListener("click", stepSingleInstruction);
+  btnReset.addEventListener("click", resetSimulation);
+  btnClear.addEventListener("click", () => {
+    if (isRunning) return;
+    programQueue = [];
+    functionF1Body = [];
+    functionF2Body = [];
+    persistCurrentProgram();
+    renderQueue();
+    resetSimulation();
+    setStatus("Program sequence cleared.", "neutral");
+  });
+
+  btnRotateLeft.addEventListener("click", () => renderer.rotateCamera(-1));
+  btnRotateRight.addEventListener("click", () => renderer.rotateCamera(1));
+  btnZoomIn.addEventListener("click", () => renderer.setZoom(renderer.zoom + 0.15));
+  btnZoomOut.addEventListener("click", () => renderer.setZoom(renderer.zoom - 0.15));
+  btnZoomReset.addEventListener("click", () => renderer.resetView());
+
+  btnToggleSound.addEventListener("click", () => {
+    const enabled = toggleSound();
+    document.getElementById("soundIcon").innerHTML = enabled ? "&#128266;" : "&#128263;";
+    document.getElementById("soundText").textContent = enabled ? "Sound On" : "Muted";
+  });
+
+  btnOpenGuide.addEventListener("click", () => guideModalEl.classList.add("open"));
+  btnCloseGuide.addEventListener("click", () => guideModalEl.classList.remove("open"));
+
+  btnStarsReport.addEventListener("click", openProgressReportModal);
+  btnCloseProgress.addEventListener("click", () => progressModalEl.classList.remove("open"));
+  btnCopyProgressReport.addEventListener("click", async () => {
+    const lines = CURRICULUM_LEVELS.map((l) => {
+      const s = levelStars[l.id] || 0;
+      return `${l.title}: ${s > 0 ? "★".repeat(s) + "☆".repeat(3 - s) : "Unsolved"}`;
+    });
+    const report = `RoverLogic Progress Report\n${progressSummaryHeaderEl.textContent}\n\n${lines.join("\n")}`;
+    const ok = await copyToClipboard(report);
+    if (ok) {
+      btnCopyProgressReport.textContent = "✓ Report Copied!";
+      setTimeout(() => {
+        btnCopyProgressReport.textContent = "Copy Teacher Check-Off Report";
+      }, 1800);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (
+      builderModal.isOpen() ||
+      guideModalEl.classList.contains("open") ||
+      progressModalEl.classList.contains("open")
+    ) {
+      if (e.key === "Escape") {
+        builderModal.close();
+        guideModalEl.classList.remove("open");
+        progressModalEl.classList.remove("open");
+      }
+      return;
+    }
+
+    if (e.key === "1") addCommand("FORWARD");
+    else if (e.key === "2") addCommand("JUMP");
+    else if (e.key === "3") addCommand("LEFT");
+    else if (e.key === "4") addCommand("RIGHT");
+    else if (e.key === "5") addCommand("PULSE");
+    else if (e.key.toLowerCase() === "q") renderer.rotateCamera(-1);
+    else if (e.key.toLowerCase() === "e") renderer.rotateCamera(1);
+    else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      runFullProgram();
+    } else if (e.key.toLowerCase() === "s") {
+      stepSingleInstruction();
+    } else if (e.key.toLowerCase() === "r") {
+      resetSimulation();
+    }
+  });
+
+  window.addEventListener("resize", () => renderer.resize());
+
+  populateLevelSelect();
+  renderer.resize();
+  loadLevel(0, true);
+
+  function frameLoop(timestamp) {
+    updateRoverTween(sim.rover, timestamp);
+    renderer.render(sim, timestamp);
+    requestAnimationFrame(frameLoop);
+  }
+  requestAnimationFrame(frameLoop);
+}
+
+window.addEventListener("DOMContentLoaded", init);

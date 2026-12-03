@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoverLogic — State &amp; Algorithm Trainer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/main.css" />
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <!-- TOP HEADER -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-badge">RL</div>
+      <div>
+        <div class="brand-title">RoverLogic</div>
+        <div class="brand-subtitle">State &amp; Algorithmic Thinking Trainer</div>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <div class="mission-selector-group">
+        <label for="levelSelect" class="mission-label">Mission</label>
+        <select id="levelSelect" class="mission-select" aria-label="Select Mission"></select>
+      </div>
+
+      <div class="header-bottom-pills">
+        <button type="button" id="btnStarsReport" class="header-pill-btn star-pill" title="View Mission Star Summary">
+          <span id="totalStarsLabel">&#9733; 0 / 36</span>
+        </button>
+
+        <div class="header-actions">
+          <button type="button" id="btnOpenBuilder" class="header-pill-btn" title="Design or Import Custom Levels" aria-label="Level Builder">
+            <span aria-hidden="true">&#128736;</span>
+            <span class="btn-label">Level Builder</span>
+          </button>
+
+          <button type="button" id="btnOpenGuide" class="header-pill-btn" title="Tile &amp; Block Reference Guide" aria-label="Guide">
+            <span aria-hidden="true">&#10067;</span>
+            <span class="btn-label">Guide</span>
+          </button>
+
+          <button type="button" id="btnToggleSound" class="header-pill-btn" title="Toggle Sound Effects" aria-label="Toggle Sound">
+            <span id="soundIcon" aria-hidden="true">&#128266;</span>
+            <span id="soundText" class="btn-label">Sound On</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN TWO-COLUMN WORKSPACE -->
+  <main class="workspace">
+    <!-- LEFT PANE: ISOMETRIC BOARD & LIVE STATE MONITOR -->
+    <section class="panel" aria-label="Game Board Display">
+      <div class="panel-header">
+        <span id="boardGridTitle" class="panel-title">Isometric Telemetry Grid (6&times;6)</span>
+        <span id="missionStarBadge" class="non-interactive-tag">PAR: 4 BLOCKS &bull; &#9734;&#9734;&#9734;</span>
+      </div>
+
+      <div class="board-wrapper">
+        <div class="iso-canvas-container">
+          <canvas id="isoCanvas"></canvas>
+          <div class="zoom-hud" role="group" aria-label="Canvas View Controls">
+            <button type="button" id="btnRotateLeft" class="zoom-btn" title="Rotate View 90° Left (Q)">&#8630;</button>
+            <button type="button" id="btnRotateRight" class="zoom-btn" title="Rotate View 90° Right (E)">&#8631;</button>
+            <button type="button" id="btnZoomOut" class="zoom-btn" title="Zoom Out (-)">&minus;</button>
+            <button type="button" id="btnZoomReset" class="zoom-btn" title="Reset View (100%, 0°)">100%</button>
+            <button type="button" id="btnZoomIn" class="zoom-btn" title="Zoom In (+)">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE TELEMETRY & WATCH VARIABLES -->
+      <div class="state-monitor" aria-live="polite">
+        <div class="state-monitor-header">
+          <span>Live Rover State Variables</span>
+          <span id="stepCounterLabel">STEP: 0</span>
+        </div>
+        <div class="state-grid">
+          <div class="state-chip">
+            <span class="state-key">POSITION (X, Y)</span>
+            <span class="state-val" id="valPos">(0, 5)</span>
+          </div>
+          <div class="state-chip">
+            <span class="state-key">ELEVATION (Z)</span>
+            <span class="state-val" id="valElev">Level 0</span>
+          </div>
+          <div class="state-chip">
+            <span class="state-key">HEADING (DIR)</span>
+            <span class="state-val" id="valDir">0 (NORTH)</span>
+          </div>
+          <div class="state-chip">
+            <span class="state-key">BEACONS PULSED</span>
+            <span class="state-val" id="valGoals">0 / 1</span>
+          </div>
+          <div class="state-chip">
+            <span class="state-key">KEYCARD STATE</span>
+            <span class="state-val" id="valKeycard">N/A</span>
+          </div>
+          <div class="state-chip">
+            <span class="state-key">ACTIVE STACK</span>
+            <span class="state-val" id="valStack">IDLE</span>
+          </div>
+        </div>
+        <div class="watch-bar">
+          <span>Terrain Sensor: <strong id="valSensor">Ground (Z0)</strong></span>
+          <span>Blocks Used: <strong id="valBlockCount">0</strong></span>
+        </div>
+      </div>
+
+      <div id="missionHint" class="mission-hint">
+        Mission briefing loading...
+      </div>
+    </section>
+
+    <!-- RIGHT PANE: ALGORITHM BUILDER & EXECUTION CONTROLS -->
+    <section class="panel" aria-label="Algorithm Builder">
+      <div class="panel-header">
+        <span class="panel-title">Command Palette</span>
+        <span class="non-interactive-tag" id="activeTargetBadge">TARGET: MAIN</span>
+      </div>
+
+      <!-- COMMAND PALETTE -->
+      <div class="command-palette">
+        <button type="button" class="cmd-btn cmd-forward" id="btnAddForward" data-cmd="FORWARD">
+          <span>&#9650; Move Forward</span>
+          <span class="cmd-shortcut">1</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-jump" id="btnAddJump" data-cmd="JUMP">
+          <span>&#11014; Jump</span>
+          <span class="cmd-shortcut">2</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-turn" id="btnAddLeft" data-cmd="LEFT">
+          <span>&#8634; Turn Left</span>
+          <span class="cmd-shortcut">3</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-turn" id="btnAddRight" data-cmd="RIGHT">
+          <span>&#8635; Turn Right</span>
+          <span class="cmd-shortcut">4</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-pulse" id="btnAddPulse" data-cmd="PULSE">
+          <span>&#9673; Pulse Beacon</span>
+          <span class="cmd-shortcut">5</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-loop" id="btnLoopCmd">
+          <span>&#8635; Repeat Loop</span>
+          <span class="cmd-shortcut">FOR</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-func" id="btnCallF1Cmd">
+          <span>&#402; Call F1</span>
+          <span class="cmd-shortcut">SUB</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-func-f2" id="btnCallF2Cmd">
+          <span>&#402; Call F2</span>
+          <span class="cmd-shortcut">SUB</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-cond" id="btnCondCmd">
+          <span>&#9670; IF Sensor</span>
+          <span class="cmd-shortcut">IF</span>
+        </button>
+        <button type="button" class="cmd-btn cmd-until" id="btnRepeatUntilCmd">
+          <span>&#8734; Repeat Until</span>
+          <span class="cmd-shortcut">WHILE</span>
+        </button>
+      </div>
+
+      <!-- REUSABLE FUNCTION F1 & F2 SUBROUTINE CONTAINERS -->
+      <div id="f1Section" class="function-container is-hidden">
+        <div class="queue-header">
+          <span class="f1-label">&#402; Function F1 Definition</span>
+          <button type="button" id="btnTargetF1" class="target-pill f1-target">Edit F1</button>
+        </div>
+        <div id="f1List" class="subroutine-list"></div>
+      </div>
+
+      <div id="f2Section" class="function-container f2-container is-hidden">
+        <div class="queue-header">
+          <span class="f2-label">&#402; Function F2 Definition</span>
+          <button type="button" id="btnTargetF2" class="target-pill f2-target">Edit F2</button>
+        </div>
+        <div id="f2List" class="subroutine-list"></div>
+      </div>
+
+      <!-- MAIN PROGRAM QUEUE -->
+      <div class="queue-section">
+        <div class="queue-header">
+          <span>Main Program Sequence</span>
+          <div class="queue-header-controls">
+            <span id="queueCountLabel">0 blocks</span>
+            <button type="button" id="btnTargetMain" class="target-pill active-target">Edit Main</button>
+          </div>
+        </div>
+        <div id="queueList" class="queue-list" role="list"></div>
+      </div>
+
+      <!-- EXECUTION SPEED SELECTOR -->
+      <div class="speed-row">
+        <span>Execution Speed:</span>
+        <div class="speed-group" role="group" aria-label="Simulation Speed">
+          <button type="button" class="speed-btn active-speed" data-speed="1">1&times;</button>
+          <button type="button" class="speed-btn" data-speed="2">2&times;</button>
+          <button type="button" class="speed-btn" data-speed="4">4&times;</button>
+        </div>
+      </div>
+
+      <!-- RUN / STEP / RESET / CLEAR BUTTONS -->
+      <div class="execution-bar">
+        <button type="button" id="btnRun" class="exec-btn btn-run">&#9654; Run</button>
+        <button type="button" id="btnStep" class="exec-btn">&#9197; Step</button>
+        <button type="button" id="btnReset" class="exec-btn">&#8634; Reset</button>
+        <button type="button" id="btnClear" class="exec-btn">&#10005; Clear</button>
+      </div>
+
+      <!-- STATUS TELEMETRY BANNER -->
+      <div id="statusBanner" class="status-banner" role="status">
+        <span>Ready. Build an algorithm and press Run.</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: STUDENT LEVEL BUILDER & SHARE CODES -->
+  <div id="builderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="builderModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="builderModalTitle" class="modal-title">&#128736; Custom Level Sandbox &amp; Share Codes</span>
+        <button type="button" id="btnCloseBuilder" class="modal-close-btn">&#10005; Close</button>
+      </div>
+
+      <div class="builder-body-grid">
+        <div>
+          <div class="builder-meta-row builder-grid-header">
+            <span class="section-subtitle">1. Click tiles to paint terrain:</span>
+            <label>Grid Size:
+              <select id="builderGridSize" class="builder-input">
+                <option value="4">4&times;4</option>
+                <option value="6" selected>6&times;6</option>
+                <option value="8">8&times;8</option>
+                <option value="10">10&times;10</option>
+              </select>
+            </label>
+          </div>
+          <div id="builderGrid" class="builder-grid-6x6"></div>
+        </div>
+
+        <div class="builder-controls-col">
+          <div class="editor-elevation-bar" id="editorElevationBar" style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+            <span style="font-size:0.75rem; font-weight:600; color:#94a3b8; text-transform:uppercase; letter-spacing:0.04em;">Elevation:</span>
+            <button type="button" class="elev-btn active" data-z="0">Z0 Ground</button>
+            <button type="button" class="elev-btn" data-z="1">Z1 Terrace</button>
+            <button type="button" class="elev-btn" data-z="2">Z2 High</button>
+          </div>
+
+          <span class="section-subtitle">2. Select Tile Brush:</span>
+          <div id="brushPalette" class="brush-palette">
+            <button type="button" class="brush-btn active-brush" data-brush="0">&#11036; Floor</button>
+            <button type="button" class="brush-btn" data-brush="1">&#129704; Rock Wall</button>
+            <button type="button" class="brush-btn" data-brush="2">&#11035; Chasm Pit</button>
+            <button type="button" class="brush-btn" data-brush="9">&#128225; Beacon Goal</button>
+            <button type="button" class="brush-btn" data-brush="3">&#128160; Cyan Sensor</button>
+            <button type="button" class="brush-btn" data-brush="4">&#128273; Keycard</button>
+            <button type="button" class="brush-btn" data-brush="5">&#128683; Laser Gate</button>
+            <button type="button" class="brush-btn" data-brush="6">&#127744; Teleporter</button>
+            <button type="button" class="brush-btn brush-btn-wide" data-brush="START">&#129302; Set Rover Start Position</button>
+          </div>
+
+          <div class="builder-meta-row">
+            <label>Title: <input type="text" id="builderTitleInput" class="builder-input builder-title-input" value="My Custom Arena" maxlength="28" /></label>
+            <label>Par: <input type="number" id="builderParInput" class="builder-input builder-par-input" value="5" min="1" max="20" /></label>
+            <label>Heading:
+              <select id="builderStartDir" class="builder-input">
+                <option value="0">0 (N)</option>
+                <option value="1" selected>1 (E)</option>
+                <option value="2">2 (S)</option>
+                <option value="3">3 (W)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="builder-share-col">
+            <span class="section-subtitle">3. Shareable Challenge Code:</span>
+            <div class="builder-share-row">
+              <input type="text" id="builderShareInput" class="builder-input builder-share-input" placeholder="ROVER1:..." />
+              <button type="button" id="btnCopyShareCode" class="header-pill-btn">Copy</button>
+              <button type="button" id="btnImportShareCode" class="header-pill-btn">Load</button>
+            </div>
+          </div>
+
+          <div class="builder-footer-actions">
+            <button type="button" id="btnPlayCustomLevel" class="exec-btn btn-run flex-1">&#9654; Play Custom Level</button>
+            <button type="button" id="btnResetBuilderGrid" class="exec-btn">Reset Grid</button>
+          </div>
+          <div id="builderFeedback" class="builder-feedback"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: FIELD MANUAL & SHORTCUT GUIDE -->
+  <div id="guideModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="guideModalTitle" class="modal-title">&#10067; RoverLogic Field Manual &amp; Tile Legend</span>
+        <button type="button" id="btnCloseGuide" class="modal-close-btn">&#10005; Close</button>
+      </div>
+
+      <div class="guide-grid">
+        <div class="guide-card">
+          <strong>&#9650; Move Forward &amp; &#11014; Jump</strong>
+          Move Forward drives 1 tile on flat terrain. Jump climbs or descends &plusmn;1 elevation terrace (Z0 &harr; Z1 &harr; Z2).
+        </div>
+        <div class="guide-card">
+          <strong>&#9673; Pulse Beacon (Goal)</strong>
+          Activates a glowing Target Beacon pad when standing directly on it. Every beacon on the map must be pulsed to complete the mission.
+        </div>
+        <div class="guide-card">
+          <strong>&#8635; Repeat Loop &amp; &#402; Functions F1 / F2</strong>
+          Repeat Loops run inner blocks N times. Function F1 and Function F2 store reusable subroutines so you can beat Par block targets.
+        </div>
+        <div class="guide-card">
+          <strong>&#9670; IF Sensor &amp; &#8734; Repeat Until</strong>
+          IF Sensor runs commands only when a condition is true (e.g., On Cyan Sensor or Path Blocked). Repeat Until loops until a goal/sensor triggers.
+        </div>
+        <div class="guide-card">
+          <strong>&#128273; Keycards, &#128683; Gates &amp; &#127744; Portals</strong>
+          Driving onto a Golden Keycard unlocks Crimson Laser Gates. Purple Teleporters warp the rover to the paired portal pad while keeping heading.
+        </div>
+        <div class="guide-card">
+          <strong>&#9000; Keyboard &amp; Canvas Shortcuts</strong>
+          <code>1-5</code> Add Commands &bull; <code>Space/Enter</code> Run &bull; <code>S</code> Step &bull; <code>R</code> Reset &bull; <code>Q/E</code> Rotate View &bull; <code>Wheel/Drag</code> Zoom &amp; Pan.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: TEACHER PROGRESS & STAR REPORT -->
+  <div id="progressModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="progressModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="progressModalTitle" class="modal-title">&#9733; Mission Completion &amp; Par Star Report</span>
+        <button type="button" id="btnCloseProgress" class="modal-close-btn">&#10005; Close</button>
+      </div>
+      <div id="progressSummaryHeader" class="progress-summary-header"></div>
+      <div id="progressList" class="progress-list"></div>
+      <div class="progress-footer">
+        <button type="button" id="btnCopyProgressReport" class="exec-btn btn-run">Copy Teacher Check-Off Report</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
