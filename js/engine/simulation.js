@@ -205,27 +205,33 @@ function executeAtomicCommand(sim, cmd, index, loopTag, onStatus) {
   }
 
   if (cmd === "JUMP") {
-    if (!inBounds(sim, nextX, nextY)) {
-      failSimulation(sim, "Rover jumped off the platform edge!");
-      return;
+    const vector = DIRECTIONS[rover.dir];
+    const nextX = rover.x + vector.dx;
+    const nextY = rover.y + vector.dy;
+
+    if (nextX < 0 || nextX >= gridSize || nextY < 0 || nextY >= gridSize) {
+      triggerBump(rover);
+      onStatus(`Step ${index + 1}${loopTag} Blocked! Cannot jump off the grid edge from (${rover.x}, ${rover.y}).`, "error");
+      return false;
     }
-    const nextCell = sim.boardGrid[nextY][nextX];
-    if (nextCell.t === 2) {
-      failSimulation(sim, "Rover jumped into a chasm pit!");
-      return;
-    }
-    if (nextCell.t === 1) {
-      failSimulation(sim, "Blocked by a rock wall!");
-      return;
+
+    const nextCell = boardGrid[nextY][nextX];
+    if (nextCell.t === 1 || nextCell.t === 2) {
+      triggerBump(rover);
+      onStatus(`Step ${index + 1}${loopTag} Unsafe Jump! Cannot land on rock/pit at (${nextX}, ${nextY}).`, "error");
+      return false;
     }
     if (nextCell.t === 5 && !sim.hasKeycard) {
-      failSimulation(sim, "Laser Gate is locked! Collect the Golden Keycard first.");
-      return;
+      triggerBump(rover);
+      onStatus(`Step ${index + 1}${loopTag} Access Denied! Laser Gate at (${nextX}, ${nextY}) is locked.`, "error");
+      return false;
     }
-    const heightDiff = Math.abs(nextCell.h - rover.z);
-    if (heightDiff !== 1) {
-      failSimulation(sim, heightDiff === 0 ? "Jump requires a 1-level elevation change!" : "Elevation gap is too steep to jump!");
-      return;
+
+    const deltaZ = nextCell.h - rover.z;
+    if (Math.abs(deltaZ) > 1) {
+      triggerBump(rover);
+      onStatus(`Step ${index + 1}${loopTag} Cliff Too Steep! Jump handles ±1 elevation (attempted Z${rover.z} → Z${nextCell.h}).`, "error");
+      return false;
     }
 
     const prevX = rover.x;
@@ -234,11 +240,11 @@ function executeAtomicCommand(sim, cmd, index, loopTag, onStatus) {
     rover.x = nextX;
     rover.y = nextY;
     rover.z = nextCell.h;
-
     startTween(sim, prevX, prevY, prevZ, rover.x, rover.y, rover.z, true);
     playSfx("JUMP");
     handleLandingEffects(sim, nextX, nextY, nextCell);
-    return;
+    onStatus(`Step ${index + 1}${loopTag}: Jumped to (${rover.x}, ${rover.y}) at Level Z${rover.z}.`, "running");
+    return true;
   }
 
   if (cmd === "LEFT") {

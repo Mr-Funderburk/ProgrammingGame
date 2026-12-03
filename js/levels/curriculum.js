@@ -101,7 +101,7 @@ export const CURRICULUM_LEVELS = [
   {
     id: 6,
     title: "Mission 6: Staircase Pattern",
-    parBlocks: 5,
+    parBlocks: 7,
     allowLoop: true,
     allowFunction: false,
     allowConditional: false,

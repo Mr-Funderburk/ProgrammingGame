@@ -117,10 +117,11 @@ export function initLevelBuilder({ onLaunchCustomLevel, copyText }) {
         cellBtn.addEventListener("click", () => {
           if (state.brush === "START") {
             state.start = { x, y, dir: Number(builderStartDirEl.value) || 0 };
-            const existingType = Number(state.grid[y][x]) % 10;
-            if (existingType === 1 || existingType === 2) {
-              state.grid[y][x] = 0;
-            }
+            const rawCell = Number(state.grid[y][x]) || 0;
+            const existingType = rawCell % 10;
+            // Convert walls/pits to floor, keep sensors/items, and apply selected elevation
+            const safeType = existingType === 1 || existingType === 2 ? 0 : existingType;
+            state.grid[y][x] = state.elevation * 10 + safeType;
           } else {
             const rawBrush = Number(state.brush);
             const baseType = rawBrush % 10;
