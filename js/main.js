@@ -316,9 +316,9 @@ function addContainerBlock(type) {
     setStatus("Maximum 24 blocks reached in this sequence.", "error");
     return;
   }
-  if (type === "LOOP") arr.push({ type: "LOOP", count: 3, body: ["FORWARD"] });
-  else if (type === "COND") arr.push({ type: "COND", sensor: "ON_SENSOR", body: ["RIGHT"] });
-  else if (type === "UNTIL") arr.push({ type: "UNTIL", sensor: "AT_BEACON", body: ["FORWARD"] });
+  if (type === "LOOP") arr.push({ type: "LOOP", count: 3, body: [] });
+  else if (type === "COND") arr.push({ type: "COND", sensor: "ON_SENSOR", body: [] });
+  else if (type === "UNTIL") arr.push({ type: "UNTIL", sensor: "AT_BEACON", body: [] });
 
   persistCurrentProgram();
   renderQueue();
@@ -692,6 +692,7 @@ function runFullProgram() {
   isRunning = true;
   btnRun.disabled = true;
   btnStep.disabled = true;
+  renderQueue();
 
   const tick = () => {
     if (!isRunning || !stepCursor) return;
@@ -700,21 +701,22 @@ function runFullProgram() {
       activeExecutionIndex = -1;
       activeSubExecutionIndex = -1;
       sim.activeStackLabel = "COMPLETE";
+      stopExecutionLoop();
       renderQueue();
       updateStateMonitor();
-      stopExecutionLoop();
       handleMissionVictory();
     } else if (outcome === "ERROR") {
       sim.activeStackLabel = "HALTED";
-      updateStateMonitor();
       stopExecutionLoop();
+      renderQueue();
+      updateStateMonitor();
     } else if (outcome === "DONE") {
       activeExecutionIndex = -1;
       activeSubExecutionIndex = -1;
       sim.activeStackLabel = "FINISHED";
+      stopExecutionLoop();
       renderQueue();
       updateStateMonitor();
-      stopExecutionLoop();
       if (checkWinCondition(sim)) {
         handleMissionVictory();
       } else {
@@ -878,7 +880,7 @@ function init() {
       const s = levelStars[l.id] || 0;
       return `${l.title}: ${s > 0 ? "★".repeat(s) + "☆".repeat(3 - s) : "Unsolved"}`;
     });
-    const report = `RoverLogic Progress Report\n${progressSummaryHeaderEl.textContent}\n\n${lines.join("\n")}`;
+    const report = `DroneLogic Progress Report\n${progressSummaryHeaderEl.textContent}\n\n${lines.join("\n")}`;
     const ok = await copyToClipboard(report);
     if (ok) {
       btnCopyProgressReport.textContent = "✓ Report Copied!";

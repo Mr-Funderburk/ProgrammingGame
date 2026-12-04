@@ -1084,6 +1084,11 @@ select.mission-select:focus {
   gap: 0.85rem;
 }
 
+#builderModal .modal-card {
+  max-width: clamp(720px, calc(420px + var(--builder-grid-size, 6) * 50px), 1060px);
+  transition: max-width 0.2s ease;
+}
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -1115,13 +1120,17 @@ select.mission-select:focus {
 
 .builder-body-grid {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
   gap: 0.9rem;
+}
+
+.builder-body-grid > * {
+  min-width: 0;
 }
 
 @media (max-width: 680px) {
   .builder-body-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1153,6 +1162,7 @@ select.mission-select:focus {
 }
 
 .b-cell {
+  min-width: 0;
   aspect-ratio: 1 / 1;
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 6px;
@@ -1236,7 +1246,7 @@ select.mission-select:focus {
 
 .builder-title-input { width: 135px; }
 .builder-par-input { width: 52px; }
-.builder-share-input { flex: 1; }
+.builder-share-input { flex: 1; min-width: 0; }
 
 .builder-share-col {
   display: flex;

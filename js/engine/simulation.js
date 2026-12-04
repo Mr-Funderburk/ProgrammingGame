@@ -165,7 +165,7 @@ function executeAtomicCommand(sim, cmd, index, loopTag, onStatus) {
 
     if (nextX < 0 || nextX >= gridSize || nextY < 0 || nextY >= gridSize) {
       triggerBump(rover);
-      onStatus(`Step ${index + 1}${loopTag} Blocked! Rover cannot drive off the grid edge from (${rover.x}, ${rover.y}).`, "error");
+      onStatus(`Step ${index + 1}${loopTag} Blocked! Drone cannot move off the grid edge from (${rover.x}, ${rover.y}).`, "error");
       return false;
     }
 
@@ -270,7 +270,7 @@ function executeAtomicCommand(sim, cmd, index, loopTag, onStatus) {
       return true;
     }
     triggerBump(rover);
-    onStatus(`Step ${index + 1}${loopTag}: No Beacon Pad under rover at (${rover.x}, ${rover.y}).`, "error");
+    onStatus(`Step ${index + 1}${loopTag}: No Beacon Pad under drone at (${rover.x}, ${rover.y}).`, "error");
     return false;
   }
 

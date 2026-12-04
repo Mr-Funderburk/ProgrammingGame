@@ -58,15 +58,16 @@ export function initLevelBuilder({ onLaunchCustomLevel, copyText }) {
       s: [state.start.x, state.start.y, Number(builderStartDirEl.value) || 0],
       g: state.grid
     };
-    return "ROVER1:" + btoa(encodeURIComponent(JSON.stringify(payload)));
+    return "DRONE1:" + btoa(encodeURIComponent(JSON.stringify(payload)));
   }
 
   function decodeShareCode(rawStr) {
     const cleaned = (rawStr || "").trim();
-    if (!cleaned.startsWith("ROVER1:")) {
-      throw new Error("Invalid code format — expected a code starting with ROVER1:");
+    const prefix = cleaned.startsWith("DRONE1:") ? "DRONE1:" : cleaned.startsWith("ROVER1:") ? "ROVER1:" : null;
+    if (!prefix) {
+      throw new Error("Invalid code format — expected a code starting with DRONE1:");
     }
-    const parsed = JSON.parse(decodeURIComponent(atob(cleaned.slice(7))));
+    const parsed = JSON.parse(decodeURIComponent(atob(cleaned.slice(prefix.length))));
     if (!parsed || !Array.isArray(parsed.g) || parsed.g.length < 3 || parsed.g.length > 12) {
       throw new Error("Corrupted level grid data.");
     }
@@ -87,8 +88,13 @@ export function initLevelBuilder({ onLaunchCustomLevel, copyText }) {
     };
   }
 
+  const modalCardEl = builderModalEl.querySelector(".modal-card");
+
   function renderGrid() {
     const n = state.size || 6;
+    if (modalCardEl) {
+      modalCardEl.style.setProperty("--builder-grid-size", String(n));
+    }
     builderGridEl.innerHTML = "";
     builderGridEl.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
     const dirArrows = ["↑", "→", "↓", "←"];
@@ -130,7 +136,7 @@ export function initLevelBuilder({ onLaunchCustomLevel, copyText }) {
             const newCode = baseType === 2 ? 2 : targetZ * 10 + baseType;
 
             if (state.start.x === x && state.start.y === y && (baseType === 1 || baseType === 2)) {
-              builderFeedbackEl.textContent = "Cannot place a wall or pit directly under the Rover's start!";
+              builderFeedbackEl.textContent = "Cannot place a wall or pit directly under the Drone's start!";
               return;
             }
             state.grid[y][x] = newCode;

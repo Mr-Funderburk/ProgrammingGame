@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RoverLogic — State &amp; Algorithm Trainer</title>
+  <title>DroneLogic — State &amp; Algorithm Trainer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -14,9 +14,9 @@
   <!-- TOP HEADER -->
   <header class="app-header">
     <div class="brand-group">
-      <div class="brand-badge">RL</div>
+      <div class="brand-badge">DL</div>
       <div>
-        <div class="brand-title">RoverLogic</div>
+        <div class="brand-title">DroneLogic</div>
         <div class="brand-subtitle">State &amp; Algorithmic Thinking Trainer</div>
       </div>
     </div>
@@ -77,7 +77,7 @@
       <!-- LIVE TELEMETRY & WATCH VARIABLES -->
       <div class="state-monitor" aria-live="polite">
         <div class="state-monitor-header">
-          <span>Live Rover State Variables</span>
+          <span>Live Drone State Variables</span>
           <span id="stepCounterLabel">STEP: 0</span>
         </div>
         <div class="state-grid">
@@ -264,7 +264,7 @@
             <button type="button" class="brush-btn" data-brush="4">&#128273; Keycard</button>
             <button type="button" class="brush-btn" data-brush="5">&#128683; Laser Gate</button>
             <button type="button" class="brush-btn" data-brush="6">&#127744; Teleporter</button>
-            <button type="button" class="brush-btn brush-btn-wide" data-brush="START">&#129302; Set Rover Start Position</button>
+            <button type="button" class="brush-btn brush-btn-wide" data-brush="START">&#129302; Set Drone Start Position</button>
           </div>
 
           <div class="builder-meta-row">
@@ -283,7 +283,7 @@
           <div class="builder-share-col">
             <span class="section-subtitle">3. Shareable Challenge Code:</span>
             <div class="builder-share-row">
-              <input type="text" id="builderShareInput" class="builder-input builder-share-input" placeholder="ROVER1:..." />
+              <input type="text" id="builderShareInput" class="builder-input builder-share-input" placeholder="DRONE1:..." />
               <button type="button" id="btnCopyShareCode" class="header-pill-btn">Copy</button>
               <button type="button" id="btnImportShareCode" class="header-pill-btn">Load</button>
             </div>
@@ -303,14 +303,14 @@
   <div id="guideModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <span id="guideModalTitle" class="modal-title">&#10067; RoverLogic Field Manual &amp; Tile Legend</span>
+        <span id="guideModalTitle" class="modal-title">&#10067; DroneLogic Field Manual &amp; Tile Legend</span>
         <button type="button" id="btnCloseGuide" class="modal-close-btn">&#10005; Close</button>
       </div>
 
       <div class="guide-grid">
         <div class="guide-card">
           <strong>&#9650; Move Forward &amp; &#11014; Jump</strong>
-          Move Forward drives 1 tile on flat terrain. Jump climbs or descends &plusmn;1 elevation terrace (Z0 &harr; Z1 &harr; Z2).
+          Move Forward moves 1 tile on flat terrain. Jump climbs or descends &plusmn;1 elevation terrace (Z0 &harr; Z1 &harr; Z2).
         </div>
         <div class="guide-card">
           <strong>&#9673; Pulse Beacon (Goal)</strong>
@@ -326,7 +326,7 @@
         </div>
         <div class="guide-card">
           <strong>&#128273; Keycards, &#128683; Gates &amp; &#127744; Portals</strong>
-          Driving onto a Golden Keycard unlocks Crimson Laser Gates. Purple Teleporters warp the rover to the paired portal pad while keeping heading.
+          Moving onto a Golden Keycard unlocks Crimson Laser Gates. Purple Teleporters warp the drone to the paired portal pad while keeping heading.
         </div>
         <div class="guide-card">
           <strong>&#9000; Keyboard &amp; Canvas Shortcuts</strong>
