@@ -484,15 +484,125 @@ export class IsometricRenderer {
       ctx.restore();
     } else if (cell.t === 5) {
       ctx.save();
-      const beamH = m.tileH * 0.65;
-      ctx.strokeStyle = hasKeycard ? "rgba(16, 185, 129, 0.35)" : "#ef4444";
-      ctx.lineWidth = hasKeycard ? 1.5 : 3;
-      ctx.beginPath();
-      ctx.moveTo(center.x - halfW * 0.55, topY - beamH * 0.5);
-      ctx.lineTo(center.x + halfW * 0.55, topY - beamH * 0.5);
-      ctx.moveTo(center.x - halfW * 0.55, topY - beamH);
-      ctx.lineTo(center.x + halfW * 0.55, topY - beamH);
-      ctx.stroke();
+      const n = boardGrid.length;
+      const typeAt = (x, y) => (x >= 0 && x < n && y >= 0 && y < n ? boardGrid[y][x].t : -1);
+      const isGate = (x, y) => typeAt(x, y) === 5;
+      const isSolid = (x, y) => {
+        const t = typeAt(x, y);
+        return t === 1 || t === 2;
+      };
+
+      const gN = isGate(gx, gy - 1);
+      const gE = isGate(gx + 1, gy);
+      const gS = isGate(gx, gy + 1);
+      const gW = isGate(gx - 1, gy);
+
+      const gateNS = gN || gS;
+      const gateEW = gE || gW;
+      const isJunction = gateNS && gateEW; // L-corner, T-junction, or + cross
+
+      // Compute the 4 corners of this tile on its elevated top plane (topY)
+      const pN = this.gridToIso(gx, gy, m);
+      const pE = this.gridToIso(gx + 1, gy, m);
+      const pS = this.gridToIso(gx + 1, gy + 1, m);
+      const pW = this.gridToIso(gx, gy + 1, m);
+
+      const offX = center.x - (pN.x + pS.x) * 0.5;
+      const offY = topY - (pN.y + pS.y) * 0.5;
+      const vN = { x: pN.x + offX, y: pN.y + offY };
+      const vE = { x: pE.x + offX, y: pE.y + offY };
+      const vS = { x: pS.x + offX, y: pS.y + offY };
+      const vW = { x: pW.x + offX, y: pW.y + offY };
+
+      const midN = { x: (vN.x + vE.x) * 0.5, y: (vN.y + vE.y) * 0.5 };
+      const midE = { x: (vE.x + vS.x) * 0.5, y: (vE.y + vS.y) * 0.5 };
+      const midS = { x: (vS.x + vW.x) * 0.5, y: (vS.y + vW.y) * 0.5 };
+      const midW = { x: (vW.x + vN.x) * 0.5, y: (vW.y + vN.y) * 0.5 };
+      const midC = { x: center.x, y: topY };
+
+      // Build list of barrier segments [{ a, b }] and pylon positions
+      const segments = [];
+      const pylons = [];
+
+      if (isJunction) {
+        // Hub-and-spoke from center pylon out to each neighboring gate
+        pylons.push(midC);
+        if (gN) segments.push({ a: midC, b: midN });
+        if (gE) segments.push({ a: midC, b: midE });
+        if (gS) segments.push({ a: midC, b: midS });
+        if (gW) segments.push({ a: midC, b: midW });
+      } else {
+        // Single straight barrier (either connected along one axis, or flanked by walls/pits)
+        const wallNS = isSolid(gx, gy - 1) || isSolid(gx, gy + 1);
+        const wallEW = isSolid(gx - 1, gy) || isSolid(gx + 1, gy);
+        const alignNS = gateNS || (!gateEW && wallNS && !wallEW);
+
+        const endA = alignNS ? midN : midW;
+        const endB = alignNS ? midS : midE;
+        const connA = alignNS ? gN : gW;
+        const connB = alignNS ? gS : gE;
+
+        segments.push({ a: endA, b: endB });
+        if (!connA) pylons.push(endA);
+        if (!connB) pylons.push(endB);
+      }
+
+      // Depth-sort segments & pylons back-to-front (smaller screen Y first) so isometric overlap stays clean
+      segments.sort((s1, s2) => (s1.a.y + s1.b.y) - (s2.a.y + s2.b.y));
+      pylons.sort((p1, p2) => p1.y - p2.y);
+
+      const postW = m.tileW * 0.075;
+      const postH = m.tileH * 0.78;
+      const pulse = 0.5 + 0.5 * Math.sin(timestamp * 0.008);
+
+      // 1. Render plasma curtains & horizontal filaments for each segment
+      segments.forEach(({ a, b }) => {
+        if (!hasKeycard) {
+          ctx.fillStyle = `rgba(239, 68, 68, ${0.22 + pulse * 0.14})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y - postH * 0.85);
+          ctx.lineTo(b.x, b.y - postH * 0.85);
+          ctx.lineTo(b.x, b.y - postH * 0.12);
+          ctx.lineTo(a.x, a.y - postH * 0.12);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = "#fca5a5";
+          ctx.lineWidth = 1.4;
+          [0.25, 0.52, 0.78].forEach((ratio) => {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y - postH * ratio);
+            ctx.lineTo(b.x, b.y - postH * ratio);
+            ctx.stroke();
+          });
+        } else {
+          ctx.strokeStyle = "rgba(16, 185, 129, 0.5)";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      });
+
+      // 2. Render emitter pylons
+      pylons.forEach((pt) => {
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(pt.x - postW * 0.5, pt.y - postH, postW, postH, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = hasKeycard ? "#10b981" : "#ef4444";
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y - postH * 0.86, postW * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
       ctx.restore();
     } else if (cell.t === 6) {
       const spin = timestamp * 0.004;
