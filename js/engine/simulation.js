@@ -291,15 +291,25 @@ function executeAtomicCommand(sim, cmd, index, loopTag, onStatus) {
 }
 
 // Unified node expander used by both initial compilation and runtime COND/UNTIL branches
-function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix, callDepth = 0, budget = { count: 0 }) {
+function expandNodeList(
+  nodes,
+  f1Body,
+  f2Body,
+  target = "MAIN",
+  parentIdx = -1,
+  baseSubIdx = -1,
+  stackPrefix = "MAIN",
+  callDepth = 0,
+  budget = { count: 0 }
+) {
   const out = [];
   if (callDepth > 12) {
     throw new Error("Call stack limit reached (max 12 nested F1/F2 calls).");
   }
 
   nodes.forEach((node, idx) => {
-    const effMain = mainIdx >= 0 ? mainIdx : idx;
-    const effSub = mainIdx >= 0 ? (baseSubIdx >= 0 ? baseSubIdx : idx) : -1;
+    const effParent = parentIdx >= 0 ? parentIdx : idx;
+    const effSub = parentIdx >= 0 ? (baseSubIdx >= 0 ? baseSubIdx : idx) : -1;
 
     if (++budget.count > 260) {
       throw new Error("Infinite loop protection triggered (> 260 operations).");
@@ -310,11 +320,23 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
 
     if (cmdName) {
       if (cmdName === "CALL_F1") {
-        out.push(...expandNodeList(f1Body, f1Body, f2Body, effMain, effSub, `${stackPrefix} → F1`, callDepth + 1, budget));
+        out.push(
+          ...expandNodeList(f1Body, f1Body, f2Body, "F1", -1, -1, `${stackPrefix} → F1`, callDepth + 1, budget)
+        );
       } else if (cmdName === "CALL_F2") {
-        out.push(...expandNodeList(f2Body, f1Body, f2Body, effMain, effSub, `${stackPrefix} → F2`, callDepth + 1, budget));
+        out.push(
+          ...expandNodeList(f2Body, f1Body, f2Body, "F2", -1, -1, `${stackPrefix} → F2`, callDepth + 1, budget)
+        );
       } else {
-        out.push({ kind: "CMD", cmd: cmdName, mainIdx: effMain, subIdx: effSub, line, label: stackPrefix });
+        out.push({
+          kind: "CMD",
+          cmd: cmdName,
+          target,
+          mainIdx: effParent,
+          subIdx: effSub,
+          line,
+          label: stackPrefix
+        });
       }
     } else if (node && node.type === "LOOP") {
       for (let iter = 1; iter <= node.count; iter++) {
@@ -323,7 +345,8 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
             node.body,
             f1Body,
             f2Body,
-            effMain,
+            target,
+            effParent,
             effSub,
             `${stackPrefix} [Loop ${iter}/${node.count}]`,
             callDepth,
@@ -336,7 +359,8 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
         kind: "COND",
         sensor: node.sensor,
         body: node.body,
-        mainIdx: effMain,
+        target,
+        mainIdx: effParent,
         subIdx: effSub,
         line,
         label: `${stackPrefix} [IF ${SENSOR_LABELS[node.sensor]}]`
@@ -346,7 +370,8 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
         kind: "UNTIL",
         sensor: node.sensor,
         body: node.body,
-        mainIdx: effMain,
+        target,
+        mainIdx: effParent,
         subIdx: effSub,
         line,
         label: `${stackPrefix} [Until ${UNTIL_LABELS[node.sensor]}]`
@@ -360,7 +385,7 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
 export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF2Body, onHighlight, onUpdateUI, onStatus }) {
   let plan;
   try {
-    plan = expandNodeList(programQueue, functionF1Body, functionF2Body, -1, -1, "MAIN");
+    plan = expandNodeList(programQueue, functionF1Body, functionF2Body, "MAIN", -1, -1, "MAIN");
   } catch (err) {
     onStatus(err.message, "error");
     return null;
@@ -378,7 +403,7 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
 
     const op = runtimeQueue.shift();
     sim.activeStackLabel = op.label;
-    onHighlight(op.mainIdx, op.subIdx, op.line);
+    onHighlight(op.mainIdx, op.subIdx, op.line, op.target);
 
     if (op.kind === "CMD") {
       const ok = executeAtomicCommand(sim, op.cmd, op.mainIdx, ` (${op.label})`, onStatus);
@@ -391,7 +416,7 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
       const passed = evaluateCondition(sim, op.sensor);
       if (passed && op.body.length > 0) {
         try {
-          const expanded = expandNodeList(op.body, functionF1Body, functionF2Body, op.mainIdx, op.subIdx, `${op.label} (TRUE)`);
+          const expanded = expandNodeList(op.body, functionF1Body, functionF2Body, op.target, op.mainIdx, op.subIdx, `${op.label} (TRUE)`);
           runtimeQueue.unshift(...expanded);
           onStatus(`${op.label} → TRUE! Executing branch...`, "running");
         } catch (err) {
@@ -417,7 +442,7 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
         return "ERROR";
       }
       try {
-        const iterOps = expandNodeList(op.body, functionF1Body, functionF2Body, op.mainIdx, op.subIdx, op.label);
+        const iterOps = expandNodeList(op.body, functionF1Body, functionF2Body, op.target, op.mainIdx, op.subIdx, op.label);
         iterOps.push(op);
         runtimeQueue.unshift(...iterOps);
       } catch (err) {

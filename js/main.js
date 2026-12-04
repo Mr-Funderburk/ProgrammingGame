@@ -39,6 +39,7 @@ let activeTarget = "MAIN"; // "MAIN" | "F1" | "F2"
 
 let isRunning = false;
 let runTimer = null;
+let activeExecutionTarget = "MAIN";
 let activeExecutionIndex = -1;
 let activeSubExecutionIndex = -1;
 let stepCursor = null;
@@ -309,6 +310,7 @@ function resetSimulation() {
   const level = levels[currentLevelIndex];
   resetSimState(sim, level);
 
+  activeExecutionTarget = "MAIN";
   activeExecutionIndex = -1;
   activeSubExecutionIndex = -1;
   if (editorMode === "TEXT") { syncLineFromCursor(); }
@@ -562,13 +564,13 @@ function renderSequenceList(containerEl, listArr, listTarget = "MAIN") {
   }
 
   listArr.forEach((item, index) => {
-    const isCurrentMain = isMainQueue && index === activeExecutionIndex;
+    const isCurrentBlock = listTarget === activeExecutionTarget && index === activeExecutionIndex;
     const cmdStr = typeof item === "string" ? item : item?.cmd;
 
     if (cmdStr) {
       const meta = COMMAND_META[cmdStr] || { label: cmdStr, color: "#38bdf8" };
       const row = document.createElement("div");
-      row.className = `queue-item${isCurrentMain ? " is-executing" : ""}`;
+      row.className = `queue-item${isCurrentBlock ? " is-executing" : ""}`;
 
       const left = document.createElement("div");
       left.className = "queue-item-left";
@@ -587,7 +589,7 @@ function renderSequenceList(containerEl, listArr, listTarget = "MAIN") {
       const block = document.createElement("div");
       const blockClass =
         item.type === "LOOP" ? "loop-block" : item.type === "COND" ? "cond-block" : "until-block";
-      block.className = `${blockClass}${isCurrentMain ? " is-executing" : ""}`;
+      block.className = `${blockClass}${isCurrentBlock ? " is-executing" : ""}`;
 
       const header = document.createElement("div");
       header.className = "loop-header";
@@ -675,7 +677,7 @@ function renderSequenceList(containerEl, listArr, listTarget = "MAIN") {
         const subCmd = typeof subItem === "string" ? subItem : subItem?.cmd;
         const subMeta = COMMAND_META[subCmd] || { label: subCmd, color: "#38bdf8" };
         const subRow = document.createElement("div");
-        const isSubExec = isCurrentMain && subIdx === activeSubExecutionIndex;
+        const isSubExec = isCurrentBlock && subIdx === activeSubExecutionIndex;
         subRow.className = `loop-sub-item${isSubExec ? " is-sub-executing" : ""}`;
         subRow.innerHTML = `
           <div class="queue-item-left">
@@ -874,7 +876,8 @@ function createExecutor() {
     programQueue,
     functionF1Body,
     functionF2Body,
-    onHighlight: (mainIdx, subIdx, lineNum) => {
+    onHighlight: (mainIdx, subIdx, lineNum, target = "MAIN") => {
+      activeExecutionTarget = target;
       activeExecutionIndex = mainIdx;
       activeSubExecutionIndex = subIdx;
       if (editorMode === "TEXT" && lineNum > 0) {
@@ -911,6 +914,7 @@ function runFullProgram() {
     if (!isRunning || !stepCursor) return;
     const outcome = stepCursor();
     if (outcome === "WIN") {
+      activeExecutionTarget = "MAIN";
       activeExecutionIndex = -1;
       activeSubExecutionIndex = -1;
       sim.activeStackLabel = "COMPLETE";
@@ -925,6 +929,7 @@ function runFullProgram() {
       renderQueue();
       updateStateMonitor();
     } else if (outcome === "DONE") {
+      activeExecutionTarget = "MAIN";
       activeExecutionIndex = -1;
       activeSubExecutionIndex = -1;
       sim.activeStackLabel = "FINISHED";
@@ -964,6 +969,7 @@ function stepSingleInstruction() {
   const outcome = stepCursor();
   if (outcome === "WIN") {
     stepCursor = null;
+    activeExecutionTarget = "MAIN";
     activeExecutionIndex = -1;
     activeSubExecutionIndex = -1;
     sim.activeStackLabel = "COMPLETE";
@@ -976,6 +982,7 @@ function stepSingleInstruction() {
     updateStateMonitor();
   } else if (outcome === "DONE") {
     stepCursor = null;
+    activeExecutionTarget = "MAIN";
     activeExecutionIndex = -1;
     activeSubExecutionIndex = -1;
     sim.activeStackLabel = "FINISHED";
