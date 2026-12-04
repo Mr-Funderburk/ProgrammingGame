@@ -350,5 +350,49 @@
       </div>
     </div>
   </div>
+
+  <!-- MODAL 4: MISSION VICTORY & RESULTS SUMMARY -->
+  <dialog id="victoryModal" class="victory-dialog" closedby="any" aria-labelledby="victoryModalTitle">
+    <div class="modal-card victory-modal-card">
+      <div class="modal-header">
+        <h1 id="victoryModalTitle" class="modal-title victory-modal-title">&#127942; Mission Complete!</h1>
+        <button type="button" id="btnCloseVictory" class="modal-close-btn">&#10005; Close</button>
+      </div>
+
+      <div class="victory-hero">
+        <div id="victoryStarsDisplay" class="victory-stars" aria-label="Stars earned"></div>
+        <div id="victoryHeadline" class="victory-headline"></div>
+        <div id="victoryMissionName" class="victory-mission-name"></div>
+        <div id="victoryBadgeRow" class="victory-badge-row"></div>
+      </div>
+
+      <div class="victory-stats-grid">
+        <div class="victory-stat-chip">
+          <span class="state-key">BLOCKS USED / PAR</span>
+          <span class="state-val" id="victoryStatBlocks">0 / 0</span>
+        </div>
+        <div class="victory-stat-chip">
+          <span class="state-key">STEPS EXECUTED</span>
+          <span class="state-val" id="victoryStatSteps">0</span>
+        </div>
+        <div class="victory-stat-chip">
+          <span class="state-key">BEACONS PULSED</span>
+          <span class="state-val" id="victoryStatBeacons">0 / 0</span>
+        </div>
+        <div class="victory-stat-chip">
+          <span class="state-key">TOTAL STARS</span>
+          <span class="state-val" id="victoryStatTotalStars">&#9733; 0 / 36</span>
+        </div>
+      </div>
+
+      <div id="victoryTip" class="victory-tip"></div>
+
+      <div class="victory-actions">
+        <button type="button" id="btnVictoryReview" class="exec-btn">Edit Code</button>
+        <button type="button" id="btnVictoryReplay" class="exec-btn">&#8634; Replay</button>
+        <button type="button" id="btnVictoryNext" class="exec-btn btn-run" autofocus>Next Mission &rarr;</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>

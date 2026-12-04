@@ -41,6 +41,7 @@ let activeExecutionIndex = -1;
 let activeSubExecutionIndex = -1;
 let stepCursor = null;
 let dragState = null;
+let victoryModalTimer = null;
 
 // =========================================================================
 // DOM REFERENCES
@@ -102,6 +103,21 @@ const progressSummaryHeaderEl = document.getElementById("progressSummaryHeader")
 const progressListEl = document.getElementById("progressList");
 const btnCopyProgressReport = document.getElementById("btnCopyProgressReport");
 const btnToggleSound = document.getElementById("btnToggleSound");
+
+const victoryModalEl = document.getElementById("victoryModal");
+const victoryStarsDisplayEl = document.getElementById("victoryStarsDisplay");
+const victoryHeadlineEl = document.getElementById("victoryHeadline");
+const victoryMissionNameEl = document.getElementById("victoryMissionName");
+const victoryBadgeRowEl = document.getElementById("victoryBadgeRow");
+const victoryStatBlocksEl = document.getElementById("victoryStatBlocks");
+const victoryStatStepsEl = document.getElementById("victoryStatSteps");
+const victoryStatBeaconsEl = document.getElementById("victoryStatBeacons");
+const victoryStatTotalStarsEl = document.getElementById("victoryStatTotalStars");
+const victoryTipEl = document.getElementById("victoryTip");
+const btnCloseVictory = document.getElementById("btnCloseVictory");
+const btnVictoryReview = document.getElementById("btnVictoryReview");
+const btnVictoryReplay = document.getElementById("btnVictoryReplay");
+const btnVictoryNext = document.getElementById("btnVictoryNext");
 
 const renderer = new IsometricRenderer(isoCanvasEl, (zoom) => {
   btnZoomReset.textContent = `${Math.round(zoom * 100)}%`;
@@ -193,6 +209,8 @@ function loadLevel(index, clearQueue = true) {
 }
 
 function resetSimulation() {
+  closeVictoryModal();
+  renderer.clearConfetti();
   stopExecutionLoop();
   const level = levels[currentLevelIndex];
   resetSimState(sim, level);
@@ -625,14 +643,98 @@ function renderQueue() {
 // =========================================================================
 // EXECUTION CONTROLLER (RUN / STEP / VICTORY)
 // =========================================================================
+function closeVictoryModal() {
+  if (victoryModalTimer) {
+    clearTimeout(victoryModalTimer);
+    victoryModalTimer = null;
+  }
+  if (victoryModalEl.open) {
+    victoryModalEl.close();
+  }
+}
+
+function openVictoryModal({ level, used, starsEarned, isNewBest }) {
+  victoryStarsDisplayEl.innerHTML = "";
+  for (let i = 1; i <= 3; i++) {
+    const starSpan = document.createElement("span");
+    starSpan.className = i <= starsEarned ? "victory-star-earned" : "victory-star-empty";
+    starSpan.textContent = i <= starsEarned ? "★" : "☆";
+    victoryStarsDisplayEl.appendChild(starSpan);
+  }
+  victoryStarsDisplayEl.setAttribute("aria-label", `${starsEarned} out of 3 stars earned`);
+
+  victoryHeadlineEl.textContent =
+    starsEarned === 3
+      ? "3★ Par Mastered!"
+      : starsEarned === 2
+        ? "2★ Mission Complete!"
+        : "1★ Mission Complete!";
+  victoryMissionNameEl.textContent = level.title;
+
+  victoryBadgeRowEl.innerHTML = "";
+  const addBadge = (text, isGold = false) => {
+    const badge = document.createElement("span");
+    badge.className = `victory-badge${isGold ? " is-gold" : ""}`;
+    badge.textContent = text;
+    victoryBadgeRowEl.appendChild(badge);
+  };
+  if (isNewBest) addBadge("New Personal Best", true);
+  if (used <= level.parBlocks) addBadge(used < level.parBlocks ? "Under Par" : "On Par", true);
+  if (level.isCustom) addBadge("Custom Level");
+
+  let totalGoals = 0;
+  for (let y = 0; y < sim.gridSize; y++) {
+    for (let x = 0; x < sim.gridSize; x++) {
+      if (sim.boardGrid[y][x].t === 9) totalGoals++;
+    }
+  }
+
+  victoryStatBlocksEl.textContent = `${used} / ${level.parBlocks}`;
+  victoryStatStepsEl.textContent = String(sim.stepsExecuted);
+  victoryStatBeaconsEl.textContent = `${sim.activatedGoals.size} / ${totalGoals}`;
+  victoryStatTotalStarsEl.textContent = totalStarsLabelEl.textContent;
+
+  const overPar = used - level.parBlocks;
+  const hasNextLevel = currentLevelIndex < levels.length - 1;
+  if (starsEarned === 3) {
+    victoryTipEl.textContent =
+      !hasNextLevel && !level.isCustom
+        ? "Incredible! You mastered the final curriculum mission on Par. Try building a custom arena in the Level Builder!"
+        : `Clean algorithm! You solved this mission within the ${level.parBlocks}-block par target.`;
+  } else {
+    const unlockedTools = [];
+    if (level.allowRepeatUntil) unlockedTools.push("Repeat Until");
+    if (level.allowConditional) unlockedTools.push("IF Sensor");
+    if (level.allowFunction) unlockedTools.push("Functions F1/F2");
+    if (level.allowLoop) unlockedTools.push("Repeat Loops");
+    const suggestion =
+      unlockedTools.length > 0
+        ? `Try condensing repeated moves with ${unlockedTools.join(" or ")} to save ${overPar} block${overPar === 1 ? "" : "s"} for 3★.`
+        : `Look for a shorter route to trim ${overPar} block${overPar === 1 ? "" : "s"} and reach the ${level.parBlocks}-block par for 3★.`;
+    victoryTipEl.textContent = suggestion;
+  }
+
+  btnVictoryNext.hidden = !hasNextLevel;
+  if (!victoryModalEl.open) {
+    victoryModalEl.showModal();
+  }
+  if (hasNextLevel) {
+    btnVictoryNext.focus();
+  } else {
+    btnVictoryReview.focus();
+  }
+}
+
 function handleMissionVictory() {
   const level = levels[currentLevelIndex];
   const used = countTotalBlocks();
   const starsEarned = used <= level.parBlocks ? 3 : used <= level.parBlocks + 2 ? 2 : 1;
 
+  let isNewBest = false;
   if (!level.isCustom) {
     const prevBest = levelStars[level.id] || 0;
     if (starsEarned > prevBest) {
+      isNewBest = true;
       levelStars[level.id] = starsEarned;
       saveLevelStars(levelStars);
       populateLevelSelect();
@@ -643,12 +745,19 @@ function handleMissionVictory() {
   renderMissionStarBadge();
   renderTotalStarsHeader();
   playSfx("WIN");
+  renderer.triggerVictoryConfetti(sim);
 
   const efficiencyNote =
     starsEarned === 3
       ? `3★ PAR MASTERED (${used}/${level.parBlocks} blocks)!`
       : `${starsEarned}★ SOLVED (${used} blocks vs Par ${level.parBlocks} — try Loops/Functions for 3★!).`;
   setStatus(`Mission Complete! ${efficiencyNote}`, "success", true);
+
+  if (victoryModalTimer) clearTimeout(victoryModalTimer);
+  victoryModalTimer = setTimeout(() => {
+    victoryModalTimer = null;
+    openVictoryModal({ level, used, starsEarned, isNewBest });
+  }, 650);
 }
 
 function stopExecutionLoop() {
@@ -875,6 +984,32 @@ function init() {
 
   btnStarsReport.addEventListener("click", openProgressReportModal);
   btnCloseProgress.addEventListener("click", () => progressModalEl.classList.remove("open"));
+  btnCloseVictory.addEventListener("click", closeVictoryModal);
+  btnVictoryReview.addEventListener("click", closeVictoryModal);
+  btnVictoryReplay.addEventListener("click", () => {
+    closeVictoryModal();
+    runFullProgram();
+  });
+  btnVictoryNext.addEventListener("click", () => {
+    closeVictoryModal();
+    if (currentLevelIndex < levels.length - 1) {
+      loadLevel(currentLevelIndex + 1, true);
+    }
+  });
+
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const isOutsideDialog = (e, dialog) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    victoryModalEl.addEventListener("pointerdown", (e) => {
+      pressedOutside = isOutsideDialog(e, victoryModalEl);
+    });
+    victoryModalEl.addEventListener("pointerup", (e) => {
+      if (pressedOutside && isOutsideDialog(e, victoryModalEl)) closeVictoryModal();
+    });
+  }
   btnCopyProgressReport.addEventListener("click", async () => {
     const lines = CURRICULUM_LEVELS.map((l) => {
       const s = levelStars[l.id] || 0;
@@ -893,6 +1028,7 @@ function init() {
   window.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (victoryModalEl.open) return;
     if (
       builderModal.isOpen() ||
       guideModalEl.classList.contains("open") ||

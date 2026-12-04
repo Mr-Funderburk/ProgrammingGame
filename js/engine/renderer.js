@@ -17,6 +17,9 @@ export class IsometricRenderer {
     this.panInitialX = 0;
     this.panInitialY = 0;
 
+    this.confettiParticles = [];
+    this.confettiLastTime = 0;
+
     this.bindCameraControls();
   }
 
@@ -221,6 +224,7 @@ export class IsometricRenderer {
       }
     }
 
+    this.drawConfetti(timestamp);
     this.drawCompassLabels(m);
   }
 
@@ -382,13 +386,76 @@ export class IsometricRenderer {
       const active = activatedGoals.has(`${gx},${gy}`);
       const pulse = 0.5 + 0.5 * Math.sin(timestamp * 0.006);
       ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(center.x, topY, m.tileW * 0.26, m.tileH * 0.26, 0, 0, Math.PI * 2);
-      ctx.fillStyle = active ? "#10b981" : `rgba(16, 185, 129, ${0.35 + pulse * 0.35})`;
-      ctx.fill();
-      ctx.strokeStyle = active ? "#a7f3d0" : "#34d399";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      if (active) {
+        // Illuminate the full tile surface and border so the glow remains obvious even under the drone
+        ctx.beginPath();
+        ctx.moveTo(center.x, topY - halfH);
+        ctx.lineTo(center.x + halfW, topY);
+        ctx.lineTo(center.x, topY + halfH);
+        ctx.lineTo(center.x - halfW, topY);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(16, 185, 129, ${0.22 + pulse * 0.12})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(110, 231, 183, ${0.65 + pulse * 0.3})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Wide radial emerald aura on the pad plane
+        ctx.save();
+        ctx.translate(center.x, topY);
+        ctx.scale(1, halfH / halfW);
+        const haloRadius = m.tileW * (0.45 + pulse * 0.06);
+        const halo = ctx.createRadialGradient(0, 0, m.tileW * 0.06, 0, 0, haloRadius);
+        halo.addColorStop(0, "rgba(167, 243, 208, 0.85)");
+        halo.addColorStop(0.45, `rgba(52, 211, 153, ${0.48 + pulse * 0.2})`);
+        halo.addColorStop(1, "rgba(16, 185, 129, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Energized pad & bright center core with bloom
+        ctx.shadowColor = "#34d399";
+        ctx.shadowBlur = 16 + pulse * 8;
+        ctx.beginPath();
+        ctx.ellipse(center.x, topY, m.tileW * 0.28, m.tileH * 0.28, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#10b981";
+        ctx.fill();
+        ctx.strokeStyle = "#d1fae5";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        ctx.shadowBlur = 10 + pulse * 6;
+        ctx.beginPath();
+        ctx.ellipse(center.x, topY, m.tileW * 0.14, m.tileH * 0.14, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(236, 253, 245, ${0.8 + pulse * 0.2})`;
+        ctx.fill();
+
+        // Upward beacon light column
+        ctx.shadowBlur = 0;
+        const beamH = m.tileH * 0.95;
+        const beamW = m.tileW * 0.2;
+        const beamGrad = ctx.createLinearGradient(center.x, topY, center.x, topY - beamH);
+        beamGrad.addColorStop(0, `rgba(110, 231, 183, ${0.34 + pulse * 0.14})`);
+        beamGrad.addColorStop(1, "rgba(110, 231, 183, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(center.x - beamW, topY);
+        ctx.lineTo(center.x + beamW, topY);
+        ctx.lineTo(center.x + beamW * 0.55, topY - beamH);
+        ctx.lineTo(center.x - beamW * 0.55, topY - beamH);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.ellipse(center.x, topY, m.tileW * 0.26, m.tileH * 0.26, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(16, 185, 129, ${0.28 + pulse * 0.28})`;
+        ctx.fill();
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (cell.t === 3) {
       ctx.save();
@@ -489,14 +556,26 @@ export class IsometricRenderer {
     let shakeX = 0;
     if (rover.bumpTime > 0) {
       const elapsed = timestamp - rover.bumpTime;
-      if (elapsed < 260) shakeX = Math.sin(elapsed * 0.08) * 5;
-      else rover.bumpTime = 0;
+      if (elapsed >= 0 && elapsed < 260) shakeX = Math.sin(elapsed * 0.08) * 5;
+      else if (elapsed >= 260) rover.bumpTime = 0;
+    }
+
+    const s = m.tileW / 66;
+    let pulseBob = 0;
+    let pulseProgress = -1;
+    if (rover.pulseTime > 0) {
+      const elapsed = timestamp - rover.pulseTime;
+      if (elapsed >= 0 && elapsed < 460) {
+        pulseProgress = elapsed / 460;
+        pulseBob = Math.sin(pulseProgress * Math.PI * 2) * (5.5 * s);
+      } else if (elapsed >= 460) {
+        rover.pulseTime = 0;
+      }
     }
 
     const hoverBob = Math.sin(timestamp * 0.005) * 2.2;
     const rx = pos.x + shakeX;
     const ry = pos.y - lift;
-    const s = m.tileW / 66;
 
     const vec = DIRECTIONS[rover.dir];
     const rVec = this.rotateDirectionVector(vec.dx, vec.dy);
@@ -507,7 +586,7 @@ export class IsometricRenderer {
 
     const isoPt = (f, r, u) => ({
       x: (fwdX * f + sideX * r) * m.tileW,
-      y: (fwdY * f + sideY * r) * m.tileW - u * s + hoverBob
+      y: (fwdY * f + sideY * r) * m.tileW - u * s + hoverBob + pulseBob
     });
 
     ctx.save();
@@ -519,6 +598,35 @@ export class IsometricRenderer {
     ctx.fillStyle = "rgba(2, 6, 23, 0.48)";
     ctx.fill();
 
+    // Expanding sonar pulse rings & activation beam when pulsing a beacon
+    if (pulseProgress >= 0) {
+      [0, 0.22].forEach((delay) => {
+        const t = (pulseProgress - delay) / (1 - delay);
+        if (t <= 0 || t >= 1) return;
+        const easeOut = 1 - Math.pow(1 - t, 2);
+        const rxRing = (10 + easeOut * 34) * s;
+        const ryRing = rxRing * 0.52;
+        const alpha = (1 - t) * 0.9;
+        ctx.beginPath();
+        ctx.ellipse(0, 2 * s, rxRing, ryRing, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(110, 231, 183, ${alpha})`;
+        ctx.lineWidth = (2.6 - t * 1.4) * Math.max(0.8, s);
+        ctx.stroke();
+      });
+
+      if (pulseProgress < 0.7) {
+        const beamAlpha = Math.sin((pulseProgress / 0.7) * Math.PI) * 0.75;
+        ctx.beginPath();
+        ctx.moveTo(-4 * s, -4 * s + hoverBob + pulseBob);
+        ctx.lineTo(4 * s, -4 * s + hoverBob + pulseBob);
+        ctx.lineTo(8 * s, 2 * s);
+        ctx.lineTo(-8 * s, 2 * s);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(110, 231, 183, ${beamAlpha})`;
+        ctx.fill();
+      }
+    }
+
     // 4 corner thruster pods
     const pods = [
       [0.24, 0.24],
@@ -526,11 +634,12 @@ export class IsometricRenderer {
       [-0.24, 0.24],
       [-0.24, -0.24]
     ];
+    const isPulsing = pulseProgress >= 0 && pulseProgress < 0.75;
     pods.forEach(([f, r]) => {
       const p = isoPt(f, r, 7);
       ctx.beginPath();
       ctx.ellipse(p.x, p.y + 2 * s, 4.5 * s, 2.6 * s, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+      ctx.fillStyle = isPulsing ? "rgba(52, 211, 153, 0.75)" : "rgba(56, 189, 248, 0.45)";
       ctx.fill();
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, 5 * s, 3 * s, 0, 0, Math.PI * 2);
@@ -573,7 +682,7 @@ export class IsometricRenderer {
     const core = isoPt(-0.04, 0, 11.2);
     ctx.beginPath();
     ctx.ellipse(core.x, core.y, 5.5 * s, 3.2 * s, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = isPulsing ? "#6ee7b7" : "#38bdf8";
     ctx.fill();
 
     ctx.restore();
@@ -615,5 +724,84 @@ export class IsometricRenderer {
     drawTag("S (2)", southEdge, "#94a3b8");
     drawTag("W (3)", westEdge, "#94a3b8");
     ctx.restore();
+  }
+
+  triggerVictoryConfetti(simState) {
+    if (!simState || !simState.boardGrid || !simState.boardGrid.length) return;
+    const m = this.getIsoMetrics(simState.gridSize);
+    const pos = this.gridToIso(simState.rover.visualX, simState.rover.visualY, m);
+    const lift = simState.rover.visualZ * (m.tileH * 0.48);
+    const s = m.tileW / 66;
+    const originX = pos.x;
+    const originY = pos.y - lift - 10 * s;
+
+    const palette = ["#34d399", "#38bdf8", "#facc15", "#f472b6", "#a78bfa", "#fb923c", "#f8fafc"];
+    this.confettiParticles = [];
+    this.confettiLastTime = 0;
+
+    for (let i = 0; i < 85; i++) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.55;
+      const speed = 170 + Math.random() * 230;
+      this.confettiParticles.push({
+        x: originX + (Math.random() - 0.5) * 8,
+        y: originY + (Math.random() - 0.5) * 6,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 30,
+        w: 4 + Math.random() * 4.5,
+        h: 3 + Math.random() * 3.5,
+        color: palette[i % palette.length],
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 14,
+        flutterPhase: Math.random() * Math.PI * 2,
+        age: 0,
+        ttl: 2.0 + Math.random() * 0.8
+      });
+    }
+  }
+
+  clearConfetti() {
+    this.confettiParticles = [];
+    this.confettiLastTime = 0;
+  }
+
+  drawConfetti(timestamp) {
+    if (!this.confettiParticles.length) return;
+    if (!this.confettiLastTime) this.confettiLastTime = timestamp;
+    const dt = Math.min(0.05, Math.max(0, (timestamp - this.confettiLastTime) / 1000));
+    this.confettiLastTime = timestamp;
+
+    const ctx = this.ctx;
+    ctx.save();
+    const remaining = [];
+
+    for (const p of this.confettiParticles) {
+      p.age += dt;
+      if (p.age >= p.ttl) continue;
+
+      p.vy += 410 * dt;
+      p.vx *= 1 - 0.9 * dt;
+      p.vy *= 1 - 0.45 * dt;
+      p.x += p.vx * dt + Math.sin(p.age * 9 + p.flutterPhase) * 18 * dt;
+      p.y += p.vy * dt;
+      p.rot += p.rotSpeed * dt;
+
+      const progress = p.age / p.ttl;
+      const alpha = progress > 0.68 ? Math.max(0, 1 - (progress - 0.68) / 0.32) : 1;
+      const flipScale = 0.35 + 0.65 * Math.abs(Math.cos(p.age * 10 + p.flutterPhase));
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.scale(1, flipScale);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+      ctx.restore();
+
+      remaining.push(p);
+    }
+
+    ctx.restore();
+    this.confettiParticles = remaining;
   }
 }

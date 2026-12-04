@@ -27,7 +27,8 @@ export function createSimulationState() {
       visualY: 0,
       visualZ: 0,
       activeTween: null,
-      bumpTime: 0
+      bumpTime: 0,
+      pulseTime: 0
     }
   };
 }
@@ -50,6 +51,7 @@ export function resetSimState(sim, level) {
   sim.rover.visualZ = sim.rover.z;
   sim.rover.activeTween = null;
   sim.rover.bumpTime = 0;
+  sim.rover.pulseTime = 0;
 
   if (startCell && startCell.t === 4) {
     sim.hasKeycard = true;
@@ -265,6 +267,7 @@ function executeAtomicCommand(sim, cmd, index, loopTag, onStatus) {
     const curCell = boardGrid[rover.y][rover.x];
     if (curCell && curCell.t === 9) {
       sim.activatedGoals.add(`${rover.x},${rover.y}`);
+      rover.pulseTime = performance.now();
       playSfx("PULSE");
       onStatus(`Step ${index + 1}${loopTag}: Beacon Pad at (${rover.x}, ${rover.y}) ACTIVATED!`, "running");
       return true;
