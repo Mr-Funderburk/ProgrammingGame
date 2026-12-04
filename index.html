@@ -120,81 +120,128 @@
     <!-- RIGHT PANE: ALGORITHM BUILDER & EXECUTION CONTROLS -->
     <section class="panel" aria-label="Algorithm Builder">
       <div class="panel-header">
-        <span class="panel-title">Command Palette</span>
+        <div class="editor-mode-tabs" role="tablist" aria-label="Coding Mode">
+          <button type="button" id="btnModeBlocks" class="mode-tab active-mode" role="tab" aria-selected="true">
+            &#9638; Blocks
+          </button>
+          <button type="button" id="btnModeText" class="mode-tab" role="tab" aria-selected="false">
+            &lt;/&gt; Text
+          </button>
+        </div>
         <span class="non-interactive-tag" id="activeTargetBadge">TARGET: MAIN</span>
       </div>
 
-      <!-- COMMAND PALETTE -->
-      <div class="command-palette">
-        <button type="button" class="cmd-btn cmd-forward" id="btnAddForward" data-cmd="FORWARD">
-          <span>&#9650; Move Forward</span>
-          <span class="cmd-shortcut">1</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-jump" id="btnAddJump" data-cmd="JUMP">
-          <span>&#11014; Jump</span>
-          <span class="cmd-shortcut">2</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-turn" id="btnAddLeft" data-cmd="LEFT">
-          <span>&#8634; Turn Left</span>
-          <span class="cmd-shortcut">3</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-turn" id="btnAddRight" data-cmd="RIGHT">
-          <span>&#8635; Turn Right</span>
-          <span class="cmd-shortcut">4</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-pulse" id="btnAddPulse" data-cmd="PULSE">
-          <span>&#9673; Pulse Beacon</span>
-          <span class="cmd-shortcut">5</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-loop" id="btnLoopCmd">
-          <span>&#8635; Repeat Loop</span>
-          <span class="cmd-shortcut">FOR</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-func" id="btnCallF1Cmd">
-          <span>&#402; Call F1</span>
-          <span class="cmd-shortcut">SUB</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-func-f2" id="btnCallF2Cmd">
-          <span>&#402; Call F2</span>
-          <span class="cmd-shortcut">SUB</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-cond" id="btnCondCmd">
-          <span>&#9670; IF Sensor</span>
-          <span class="cmd-shortcut">IF</span>
-        </button>
-        <button type="button" class="cmd-btn cmd-until" id="btnRepeatUntilCmd">
-          <span>&#8734; Repeat Until</span>
-          <span class="cmd-shortcut">WHILE</span>
-        </button>
-      </div>
-
-      <!-- REUSABLE FUNCTION F1 & F2 SUBROUTINE CONTAINERS -->
-      <div id="f1Section" class="function-container is-hidden">
-        <div class="queue-header">
-          <span class="f1-label">&#402; Function F1 Definition</span>
-          <button type="button" id="btnTargetF1" class="target-pill f1-target">Edit F1</button>
+      <!-- MODE A: VISUAL BLOCKS WORKSPACE -->
+      <div id="blocksWorkspace" class="mode-workspace">
+        <!-- COMMAND PALETTE -->
+        <div class="command-palette">
+          <button type="button" class="cmd-btn cmd-forward" id="btnAddForward" data-cmd="FORWARD">
+            <span>&#9650; Move Forward</span>
+            <span class="cmd-shortcut">1</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-jump" id="btnAddJump" data-cmd="JUMP">
+            <span>&#11014; Jump</span>
+            <span class="cmd-shortcut">2</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-turn" id="btnAddLeft" data-cmd="LEFT">
+            <span>&#8634; Turn Left</span>
+            <span class="cmd-shortcut">3</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-turn" id="btnAddRight" data-cmd="RIGHT">
+            <span>&#8635; Turn Right</span>
+            <span class="cmd-shortcut">4</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-pulse" id="btnAddPulse" data-cmd="PULSE">
+            <span>&#9673; Pulse Beacon</span>
+            <span class="cmd-shortcut">5</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-loop" id="btnLoopCmd">
+            <span>&#8635; Repeat Loop</span>
+            <span class="cmd-shortcut">FOR</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-func" id="btnCallF1Cmd">
+            <span>&#402; Call F1</span>
+            <span class="cmd-shortcut">SUB</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-func-f2" id="btnCallF2Cmd">
+            <span>&#402; Call F2</span>
+            <span class="cmd-shortcut">SUB</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-cond" id="btnCondCmd">
+            <span>&#9670; IF Sensor</span>
+            <span class="cmd-shortcut">IF</span>
+          </button>
+          <button type="button" class="cmd-btn cmd-until" id="btnRepeatUntilCmd">
+            <span>&#8734; Repeat Until</span>
+            <span class="cmd-shortcut">WHILE</span>
+          </button>
         </div>
-        <div id="f1List" class="subroutine-list"></div>
-      </div>
 
-      <div id="f2Section" class="function-container f2-container is-hidden">
-        <div class="queue-header">
-          <span class="f2-label">&#402; Function F2 Definition</span>
-          <button type="button" id="btnTargetF2" class="target-pill f2-target">Edit F2</button>
+        <!-- REUSABLE FUNCTION F1 & F2 SUBROUTINE CONTAINERS -->
+        <div id="f1Section" class="function-container is-hidden">
+          <div class="queue-header">
+            <span class="f1-label">&#402; Function F1 Definition</span>
+            <button type="button" id="btnTargetF1" class="target-pill f1-target">Edit F1</button>
+          </div>
+          <div id="f1List" class="subroutine-list"></div>
         </div>
-        <div id="f2List" class="subroutine-list"></div>
+
+        <div id="f2Section" class="function-container f2-container is-hidden">
+          <div class="queue-header">
+            <span class="f2-label">&#402; Function F2 Definition</span>
+            <button type="button" id="btnTargetF2" class="target-pill f2-target">Edit F2</button>
+          </div>
+          <div id="f2List" class="subroutine-list"></div>
+        </div>
+
+        <!-- MAIN PROGRAM QUEUE -->
+        <div class="queue-section">
+          <div class="queue-header">
+            <span>Main Program Sequence</span>
+            <div class="queue-header-controls">
+              <span id="queueCountLabel">0 blocks</span>
+              <button type="button" id="btnTargetMain" class="target-pill active-target">Edit Main</button>
+            </div>
+          </div>
+          <div id="queueList" class="queue-list" role="list"></div>
+        </div>
       </div>
 
-      <!-- MAIN PROGRAM QUEUE -->
-      <div class="queue-section">
-        <div class="queue-header">
-          <span>Main Program Sequence</span>
-          <div class="queue-header-controls">
-            <span id="queueCountLabel">0 blocks</span>
-            <button type="button" id="btnTargetMain" class="target-pill active-target">Edit Main</button>
+      <!-- MODE B: PYTHON-STYLE TEXT EDITOR WORKSPACE -->
+      <div id="textWorkspace" class="mode-workspace is-hidden">
+        <div class="text-snippet-bar" aria-label="Quick Insert Functions">
+          <button type="button" class="snippet-chip" data-snippet="move_forward()">move_forward()</button>
+          <button type="button" class="snippet-chip" data-snippet="jump()">jump()</button>
+          <button type="button" class="snippet-chip" data-snippet="turn_left()">turn_left()</button>
+          <button type="button" class="snippet-chip" data-snippet="turn_right()">turn_right()</button>
+          <button type="button" class="snippet-chip" data-snippet="pulse_beacon()">pulse_beacon()</button>
+          <button type="button" class="snippet-chip" id="chipLoop" data-snippet="repeat 3:\n    ">repeat 3:</button>
+          <button type="button" class="snippet-chip" id="chipFunc" data-snippet="f1()">f1()</button>
+          <button type="button" class="snippet-chip" id="chipCond" data-snippet="if on_cyan():\n    ">if on_cyan():</button>
+          <button type="button" class="snippet-chip" id="chipUntil" data-snippet="repeat_until on_beacon():\n    ">repeat_until</button>
+        </div>
+
+        <div class="code-editor-wrapper">
+          <div class="line-numbers" id="lineNumbers">1</div>
+          <div class="editor-area">
+            <div class="active-line" id="activeLine"></div>
+            <textarea
+              id="codeEditorInput"
+              wrap="off"
+              class="code-editor-textarea"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              placeholder="# Write Python-style drone commands here&#10;move_forward()&#10;pulse_beacon()"
+              aria-label="Python Code Editor"
+              data-enable-grammarly="false"
+              data-gramm="false"
+              data-gramm_editor="false"
+            ></textarea>
           </div>
         </div>
-        <div id="queueList" class="queue-list" role="list"></div>
+
+        <div id="codeSyntaxError" class="code-syntax-error is-hidden" role="alert"></div>
       </div>
 
       <!-- EXECUTION SPEED SELECTOR -->

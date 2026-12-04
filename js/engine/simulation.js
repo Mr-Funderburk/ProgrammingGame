@@ -305,13 +305,16 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
       throw new Error("Infinite loop protection triggered (> 260 operations).");
     }
 
-    if (typeof node === "string") {
-      if (node === "CALL_F1") {
+    const cmdName = typeof node === "string" ? node : node?.cmd;
+    const line = typeof node === "object" && node !== null ? (node.line ?? -1) : -1;
+
+    if (cmdName) {
+      if (cmdName === "CALL_F1") {
         out.push(...expandNodeList(f1Body, f1Body, f2Body, effMain, effSub, `${stackPrefix} → F1`, callDepth + 1, budget));
-      } else if (node === "CALL_F2") {
+      } else if (cmdName === "CALL_F2") {
         out.push(...expandNodeList(f2Body, f1Body, f2Body, effMain, effSub, `${stackPrefix} → F2`, callDepth + 1, budget));
       } else {
-        out.push({ kind: "CMD", cmd: node, mainIdx: effMain, subIdx: effSub, label: stackPrefix });
+        out.push({ kind: "CMD", cmd: cmdName, mainIdx: effMain, subIdx: effSub, line, label: stackPrefix });
       }
     } else if (node && node.type === "LOOP") {
       for (let iter = 1; iter <= node.count; iter++) {
@@ -335,6 +338,7 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
         body: node.body,
         mainIdx: effMain,
         subIdx: effSub,
+        line,
         label: `${stackPrefix} [IF ${SENSOR_LABELS[node.sensor]}]`
       });
     } else if (node && node.type === "UNTIL") {
@@ -344,6 +348,7 @@ function expandNodeList(nodes, f1Body, f2Body, mainIdx, baseSubIdx, stackPrefix,
         body: node.body,
         mainIdx: effMain,
         subIdx: effSub,
+        line,
         label: `${stackPrefix} [Until ${UNTIL_LABELS[node.sensor]}]`
       });
     }
@@ -373,7 +378,7 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
 
     const op = runtimeQueue.shift();
     sim.activeStackLabel = op.label;
-    onHighlight(op.mainIdx, op.subIdx);
+    onHighlight(op.mainIdx, op.subIdx, op.line);
 
     if (op.kind === "CMD") {
       const ok = executeAtomicCommand(sim, op.cmd, op.mainIdx, ` (${op.label})`, onStatus);

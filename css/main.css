@@ -1499,7 +1499,8 @@ select.mission-select:focus {
 #queueList,
 .queue-list,
 #f1List,
-#f2List {
+#f2List,
+#codeEditorInput {
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
 }
@@ -1507,14 +1508,16 @@ select.mission-select:focus {
 #queueList::-webkit-scrollbar,
 .queue-list::-webkit-scrollbar,
 #f1List::-webkit-scrollbar,
-#f2List::-webkit-scrollbar {
+#f2List::-webkit-scrollbar,
+#codeEditorInput::-webkit-scrollbar {
   width: 5px;
 }
 
 #queueList::-webkit-scrollbar-track,
 .queue-list::-webkit-scrollbar-track,
 #f1List::-webkit-scrollbar-track,
-#f2List::-webkit-scrollbar-track {
+#f2List::-webkit-scrollbar-track,
+#codeEditorInput::-webkit-scrollbar-track {
   background: rgba(15, 23, 42, 0.35);
   border-radius: 999px;
   margin: 2px 0;
@@ -1523,14 +1526,16 @@ select.mission-select:focus {
 #queueList::-webkit-scrollbar-thumb,
 .queue-list::-webkit-scrollbar-thumb,
 #f1List::-webkit-scrollbar-thumb,
-#f2List::-webkit-scrollbar-thumb {
+#f2List::-webkit-scrollbar-thumb,
+#codeEditorInput::-webkit-scrollbar-thumb {
   background: rgba(148, 163, 184, 0.25);
   border-radius: 999px;
   transition: background 0.15s ease;
 }
 
 #queueList::-webkit-scrollbar-thumb:hover,
-.queue-list::-webkit-scrollbar-thumb:hover {
+.queue-list::-webkit-scrollbar-thumb:hover,
+#codeEditorInput::-webkit-scrollbar-thumb:hover {
   background: rgba(56, 189, 248, 0.55);
 }
 
@@ -1574,4 +1579,173 @@ select.mission-select:focus {
   padding: 0 3px;
   border-radius: 3px;
   pointer-events: none;
+}
+
+
+
+/* =====================================================================
+   7. BLOCKS <-> PYTHON TEXT MODE SWITCHER & CODE EDITOR
+   ===================================================================== */
+.editor-mode-tabs {
+  display: inline-flex;
+  background-color: #090d16;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 0.18rem;
+  gap: 0.2rem;
+}
+
+.mode-tab {
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  border-radius: 7px;
+  padding: 0.3rem 0.72rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mode-tab:hover:not(.active-mode) {
+  color: var(--text-primary);
+  background-color: rgba(51, 65, 85, 0.45);
+}
+
+.mode-tab.active-mode {
+  background-color: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+.mode-workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.text-snippet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.snippet-chip {
+  background-color: var(--bg-panel-elevated);
+  color: #7dd3fc;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0.24rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.snippet-chip:hover:not(:disabled) {
+  background-color: #334155;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.code-editor-wrapper {
+  --line-height: 24px;
+  --padding-top: 10px;
+  --stripe-odd: #0b1120;
+  --stripe-even: rgba(17, 24, 39, 0.5);
+  --active-line-bg: rgba(30, 41, 59, 1);
+  --active-line-border: #3b82f6;
+  --gutter-bg: #0b1120;
+  --gutter-text: #858585;
+  --editor-text: #d4d4d4;
+  --border-color: #333333;
+
+  display: flex;
+  height: 300px;
+  background-color: var(--stripe-odd);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 14px;
+}
+
+.editor-area {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background-color: var(--stripe-odd);
+}
+
+.active-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--line-height);
+  top: var(--padding-top);
+  background-color: var(--active-line-bg);
+  border-left: 2px solid var(--active-line-border);
+  pointer-events: none; /* Lets clicks pass straight through to the textarea */
+  z-index: 1;
+}
+
+.line-numbers {
+  width: 48px;
+  padding: var(--padding-top) 8px var(--padding-top) 0;
+  background-color: var(--gutter-bg);
+  color: var(--gutter-text);
+  border-right: 1px solid var(--border-color);
+  text-align: right;
+  line-height: var(--line-height);
+  user-select: none;
+  overflow: hidden; /* Scroll is controlled via JS */
+  box-sizing: border-box;
+}
+
+.code-editor-textarea {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: var(--padding-top) 12px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--editor-text);
+  caret-color: #ffffff;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: var(--line-height);
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+
+  /* background-attachment: local;
+  background-origin: content-box;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent var(--line-height),
+    var(--stripe-even) var(--line-height),
+    var(--stripe-even) calc(var(--line-height) * 2)
+  ); */
+}
+
+.code-editor-textarea:focus {
+  border-color: #38bdf8;
+}
+
+.code-syntax-error {
+  background-color: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.72rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
 }

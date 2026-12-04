@@ -21,6 +21,8 @@ import {
   saveLevelProgram,
   copyToClipboard
 } from "./utils/storage.js";
+import { blocksToCode, codeToBlocks } from "./utils/codeParser.js";
+
 
 // =========================================================================
 // APPLICATION STATE
@@ -42,6 +44,16 @@ let activeSubExecutionIndex = -1;
 let stepCursor = null;
 let dragState = null;
 let victoryModalTimer = null;
+
+
+let editorMode = "BLOCKS"; // "BLOCKS" | "TEXT"
+
+const btnModeBlocks = document.getElementById("btnModeBlocks");
+const btnModeText = document.getElementById("btnModeText");
+const blocksWorkspaceEl = document.getElementById("blocksWorkspace");
+const textWorkspaceEl = document.getElementById("textWorkspace");
+const codeEditorInputEl = document.getElementById("codeEditorInput");
+const codeSyntaxErrorEl = document.getElementById("codeSyntaxError");
 
 // =========================================================================
 // DOM REFERENCES
@@ -123,6 +135,78 @@ const renderer = new IsometricRenderer(isoCanvasEl, (zoom) => {
   btnZoomReset.textContent = `${Math.round(zoom * 100)}%`;
 });
 
+
+function hideSyntaxError() {
+  codeSyntaxErrorEl.textContent = "";
+  codeSyntaxErrorEl.classList.add("is-hidden");
+}
+
+function showSyntaxError(msg) {
+  codeSyntaxErrorEl.textContent = msg;
+  codeSyntaxErrorEl.classList.remove("is-hidden");
+}
+
+/**
+ * Parses text editor code into programQueue, functionF1Body, and functionF2Body.
+ * Returns true if valid, false if a syntax/mission-rule error occurred.
+ */
+function syncTextToBlocks() {
+  const level = levels[currentLevelIndex];
+  try {
+    const parsed = codeToBlocks(codeEditorInputEl.value, level);
+    programQueue = parsed.mainQueue;
+    functionF1Body = parsed.f1Queue;
+    functionF2Body = parsed.f2Queue;
+    hideSyntaxError();
+    persistCurrentProgram();
+    updateStateMonitor();
+    return true;
+  } catch (err) {
+    showSyntaxError(err.message);
+    return false;
+  }
+}
+
+function syncBlocksToText() {
+  const level = levels[currentLevelIndex];
+  codeEditorInputEl.value = blocksToCode({
+    mainQueue: programQueue,
+    f1Queue: functionF1Body,
+    f2Queue: functionF2Body,
+    allowFunction: level.allowFunction
+  });
+  hideSyntaxError();
+}
+
+function switchEditorMode(targetMode) {
+  if (isRunning || editorMode === targetMode) return;
+
+  if (targetMode === "TEXT") {
+    syncBlocksToText();
+    editorMode = "TEXT";
+    btnModeBlocks.classList.remove("active-mode");
+    btnModeText.classList.add("active-mode");
+    blocksWorkspaceEl.classList.add("is-hidden");
+    textWorkspaceEl.classList.remove("is-hidden");
+    activeTargetBadgeEl.textContent = "MODE: PYTHON";
+    codeEditorInputEl.focus();
+  } else {
+    // Validate and convert text -> blocks before switching back
+    if (!syncTextToBlocks()) {
+      setStatus("Fix the syntax error in your Python code before switching to Blocks.", "error");
+      return;
+    }
+    editorMode = "BLOCKS";
+    btnModeText.classList.remove("active-mode");
+    btnModeBlocks.classList.add("active-mode");
+    textWorkspaceEl.classList.add("is-hidden");
+    blocksWorkspaceEl.classList.remove("is-hidden");
+    setActiveTarget(activeTarget);
+    renderQueue();
+  }
+}
+
+
 // =========================================================================
 // PROGRESS & BLOCK HELPERS
 // =========================================================================
@@ -135,7 +219,7 @@ function countTotalBlocks() {
     let sum = 0;
     for (const item of list) {
       sum += 1;
-      if (item && Array.isArray(item.body)) sum += item.body.length;
+      if (item && Array.isArray(item.body)) sum += countList(item.body);
     }
     return sum;
   };
@@ -204,7 +288,17 @@ function loadLevel(index, clearQueue = true) {
     }
     setActiveTarget("MAIN");
     renderQueue();
+
+    syncBlocksToText();
+    document.getElementById("chipLoop").style.display = level.allowLoop ? "inline-block" : "none";
+    document.getElementById("chipFunc").style.display = level.allowFunction ? "inline-block" : "none";
+    document.getElementById("chipCond").style.display = level.allowConditional ? "inline-block" : "none";
+    document.getElementById("chipUntil").style.display = level.allowRepeatUntil ? "inline-block" : "none";
+    if (editorMode === "TEXT") {
+      activeTargetBadgeEl.textContent = "MODE: PYTHON";
+    }
   }
+  updateLineNumbers();
   resetSimulation();
 }
 
@@ -217,6 +311,7 @@ function resetSimulation() {
 
   activeExecutionIndex = -1;
   activeSubExecutionIndex = -1;
+  if (editorMode === "TEXT") { syncLineFromCursor(); }
   renderQueue();
   updateStateMonitor();
   setStatus(`Ready on ${level.title}. Build an algorithm and press Run.`, "neutral");
@@ -468,9 +563,10 @@ function renderSequenceList(containerEl, listArr, listTarget = "MAIN") {
 
   listArr.forEach((item, index) => {
     const isCurrentMain = isMainQueue && index === activeExecutionIndex;
+    const cmdStr = typeof item === "string" ? item : item?.cmd;
 
-    if (typeof item === "string") {
-      const meta = COMMAND_META[item] || { label: item, color: "#38bdf8" };
+    if (cmdStr) {
+      const meta = COMMAND_META[cmdStr] || { label: cmdStr, color: "#38bdf8" };
       const row = document.createElement("div");
       row.className = `queue-item${isCurrentMain ? " is-executing" : ""}`;
 
@@ -575,7 +671,8 @@ function renderSequenceList(containerEl, listArr, listTarget = "MAIN") {
       bodyDiv.className =
         item.type === "LOOP" ? "loop-body" : item.type === "COND" ? "cond-body" : "until-body";
 
-      item.body.forEach((subCmd, subIdx) => {
+      item.body.forEach((subItem, subIdx) => {
+        const subCmd = typeof subItem === "string" ? subItem : subItem?.cmd;
         const subMeta = COMMAND_META[subCmd] || { label: subCmd, color: "#38bdf8" };
         const subRow = document.createElement("div");
         const isSubExec = isCurrentMain && subIdx === activeSubExecutionIndex;
@@ -777,9 +874,12 @@ function createExecutor() {
     programQueue,
     functionF1Body,
     functionF2Body,
-    onHighlight: (mainIdx, subIdx) => {
+    onHighlight: (mainIdx, subIdx, lineNum) => {
       activeExecutionIndex = mainIdx;
       activeSubExecutionIndex = subIdx;
+      if (editorMode === "TEXT" && lineNum > 0) {
+        setActiveLine(lineNum, true);
+      }
       renderQueue();
     },
     onUpdateUI: updateStateMonitor,
@@ -788,6 +888,10 @@ function createExecutor() {
 }
 
 function runFullProgram() {
+  if (editorMode === "TEXT" && !syncTextToBlocks()) {
+    setStatus("Syntax error in Python code. Check the red error box.", "error");
+    return;
+  }
   if (isRunning) return;
   if (programQueue.length === 0) {
     setStatus("Add at least one command block before pressing Run.", "error");
@@ -811,6 +915,7 @@ function runFullProgram() {
       activeSubExecutionIndex = -1;
       sim.activeStackLabel = "COMPLETE";
       stopExecutionLoop();
+      if (editorMode === "TEXT") { syncLineFromCursor(); }
       renderQueue();
       updateStateMonitor();
       handleMissionVictory();
@@ -824,6 +929,7 @@ function runFullProgram() {
       activeSubExecutionIndex = -1;
       sim.activeStackLabel = "FINISHED";
       stopExecutionLoop();
+      if (editorMode === "TEXT") { syncLineFromCursor(); }
       renderQueue();
       updateStateMonitor();
       if (checkWinCondition(sim)) {
@@ -840,6 +946,11 @@ function runFullProgram() {
 }
 
 function stepSingleInstruction() {
+  if (editorMode === "TEXT" && !syncTextToBlocks()) {
+    setStatus("Syntax error in Python code. Check the red error box.", "error");
+    return;
+  }
+
   if (isRunning) return;
   if (programQueue.length === 0) {
     setStatus("Add commands first before stepping.", "error");
@@ -909,7 +1020,95 @@ function openProgressReportModal() {
 // =========================================================================
 // EVENT BINDINGS & BOOTSTRAP
 // =========================================================================
+const textarea = document.getElementById('codeEditorInput');
+const lineNumbers = document.getElementById('lineNumbers');
+const activeLine = document.getElementById('activeLine');
+const LINE_HEIGHT = 24;
+const PADDING_TOP = 10;
+let currentHighlightedLine = 1;
+
+function updateLineNumbers() {
+  const lineCount = textarea.value.split('\n').length;
+  lineNumbers.innerHTML = Array.from({ length: lineCount }, (_, i) => i + 1).join('<br>');
+}
+
+function setActiveLine(lineNumber, autoScroll = true) {
+  const totalLines = textarea.value.split('\n').length;
+  // Clamp between 1 and totalLines
+  const targetLine = Math.max(1, Math.min(lineNumber, totalLines));
+  currentHighlightedLine = targetLine;
+
+  const lineIndex = targetLine - 1;
+
+  // Auto-scroll the textarea if the executing line goes out of view
+  if (autoScroll) {
+    const lineTop = PADDING_TOP + (lineIndex * LINE_HEIGHT);
+    const lineBottom = lineTop + LINE_HEIGHT;
+    const viewTop = textarea.scrollTop;
+    const viewBottom = viewTop + textarea.clientHeight;
+
+    if (lineTop < viewTop) {
+      textarea.scrollTop = lineTop - PADDING_TOP;
+    } else if (lineBottom > viewBottom) {
+      textarea.scrollTop = lineBottom - textarea.clientHeight + PADDING_TOP;
+    }
+  }
+
+  // Position the highlight bar
+  const topPosition = PADDING_TOP + (lineIndex * LINE_HEIGHT) - textarea.scrollTop;
+  activeLine.style.top = `${topPosition}px`;
+}
+
+// Updates highlight based on user's text cursor when not simulating
+function syncLineFromCursor() {
+  if (isRunning) return;
+  const textBeforeCursor = textarea.value.substring(0, textarea.selectionStart);
+  const cursorLine = textBeforeCursor.split('\n').length;
+  setActiveLine(cursorLine, false);
+}
+
 function init() {
+  btnModeBlocks.addEventListener("click", () => switchEditorMode("BLOCKS"));
+  btnModeText.addEventListener("click", () => switchEditorMode("TEXT"));
+
+  // Support Tab key for 4-space indentation inside the Python textarea
+  codeEditorInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const start = codeEditorInputEl.selectionStart;
+      const end = codeEditorInputEl.selectionEnd;
+      codeEditorInputEl.value =
+        codeEditorInputEl.value.substring(0, start) +
+        "    " +
+        codeEditorInputEl.value.substring(end);
+      codeEditorInputEl.selectionStart = codeEditorInputEl.selectionEnd = start + 4;
+    }
+  });
+
+  // Live block-count updates as the user types valid Python lines
+  codeEditorInputEl.addEventListener("input", () => {
+    syncTextToBlocks();
+  });
+
+  // Quick-insert snippet buttons above the editor
+  document.querySelectorAll(".snippet-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      if (isRunning) return;
+      const snippet = chip.getAttribute("data-snippet").replace(/\\n/g, "\n");
+      const start = codeEditorInputEl.selectionStart;
+      const end = codeEditorInputEl.selectionEnd;
+      const currentVal = codeEditorInputEl.value;
+      const needsNewline = start > 0 && currentVal[start - 1] !== "\n";
+      const insertText = (needsNewline ? "\n" : "") + snippet + "\n";
+
+      codeEditorInputEl.value =
+        currentVal.substring(0, start) + insertText + currentVal.substring(end);
+      codeEditorInputEl.selectionStart = codeEditorInputEl.selectionEnd = start + insertText.length;
+      codeEditorInputEl.focus();
+      syncTextToBlocks();
+    });
+  });
+
   const builderModal = initLevelBuilder({
     copyText: copyToClipboard,
     onLaunchCustomLevel: (customLvl) => {
@@ -964,6 +1163,9 @@ function init() {
     persistCurrentProgram();
     renderQueue();
     resetSimulation();
+    if (editorMode === "TEXT") {
+      syncBlocksToText();
+    }
     setStatus("Program sequence cleared.", "neutral");
   });
 
@@ -1071,6 +1273,27 @@ function init() {
     requestAnimationFrame(frameLoop);
   }
   requestAnimationFrame(frameLoop);
+
+  // Sync scrolling between textarea and line numbers
+  textarea.addEventListener('scroll', () => {
+    lineNumbers.scrollTop = textarea.scrollTop;
+    setActiveLine(currentHighlightedLine, false);
+  });
+
+  // Recalculate lines on input
+  textarea.addEventListener('input', () => {
+    updateLineNumbers();
+    syncLineFromCursor();
+  });
+  
+  // Update highlight when clicking or navigating with arrow keys
+  textarea.addEventListener('click', syncLineFromCursor);
+  textarea.addEventListener('keyup', syncLineFromCursor);
+  textarea.addEventListener('focus', syncLineFromCursor);
+
+  // Initialize on load
+  updateLineNumbers();
+  setActiveLine(1, false);
 }
 
 window.addEventListener("DOMContentLoaded", init);
