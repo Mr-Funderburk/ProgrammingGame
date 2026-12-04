@@ -629,6 +629,8 @@ export const SENSOR_LABELS = {
   ON_SENSOR: "On Cyan Sensor",
   PATH_BLOCKED: "Path Blocked Ahead",
   PATH_CLEAR: "Path Clear Ahead",
+  PATH_LEFT: "Path Available Left",
+  PATH_RIGHT: "Path Available Right",
   HAS_KEYCARD: "Has Keycard"
 };
 

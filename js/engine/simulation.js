@@ -89,24 +89,32 @@ export function checkWinCondition(sim) {
   return totalGoals > 0;
 }
 
-function evaluateCondition(sim, sensorType) {
+function isDirectionBlocked(sim, dir) {
   const { rover, boardGrid, gridSize, hasKeycard } = sim;
-  const curCell = boardGrid[rover.y] && boardGrid[rover.y][rover.x];
-  const vec = DIRECTIONS[rover.dir];
+  const vec = DIRECTIONS[dir];
   const nx = rover.x + vec.dx;
   const ny = rover.y + vec.dy;
   const inBounds = nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize;
-  const aheadCell = inBounds ? boardGrid[ny][nx] : null;
-  const isBlocked =
-    !inBounds ||
-    aheadCell.t === 1 ||
-    aheadCell.t === 2 ||
-    (aheadCell.t === 5 && !hasKeycard) ||
-    aheadCell.h !== rover.z;
+  if (!inBounds) return true;
+
+  const targetCell = boardGrid[ny][nx];
+  return (
+    targetCell.t === 1 ||
+    targetCell.t === 2 ||
+    (targetCell.t === 5 && !hasKeycard) ||
+    targetCell.h !== rover.z
+  );
+}
+
+function evaluateCondition(sim, sensorType) {
+  const { rover, boardGrid, hasKeycard } = sim;
+  const curCell = boardGrid[rover.y] && boardGrid[rover.y][rover.x];
 
   if (sensorType === "ON_SENSOR") return Boolean(curCell && curCell.t === 3);
-  if (sensorType === "PATH_BLOCKED") return isBlocked;
-  if (sensorType === "PATH_CLEAR") return !isBlocked;
+  if (sensorType === "PATH_BLOCKED") return isDirectionBlocked(sim, rover.dir);
+  if (sensorType === "PATH_CLEAR") return !isDirectionBlocked(sim, rover.dir);
+  if (sensorType === "PATH_LEFT") return !isDirectionBlocked(sim, (rover.dir + 3) % 4);
+  if (sensorType === "PATH_RIGHT") return !isDirectionBlocked(sim, (rover.dir + 1) % 4);
   if (sensorType === "HAS_KEYCARD") return hasKeycard;
   if (sensorType === "AT_BEACON") return Boolean(curCell && curCell.t === 9);
   return false;

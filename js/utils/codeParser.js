@@ -13,7 +13,9 @@ const COND_TO_TEXT = {
   AT_BEACON: "on_beacon()",
   HAS_KEYCARD: "has_keycard()",
   PATH_CLEAR: "path_clear()",
-  PATH_BLOCKED: "path_blocked()"
+  PATH_BLOCKED: "path_blocked()",
+  PATH_LEFT: "path_left()",
+  PATH_RIGHT: "path_right()"
 };
 
 const UNTIL_TO_TEXT = {
@@ -94,7 +96,11 @@ const TEXT_TO_COND = {
   "path_clear()": "PATH_CLEAR",
   "pathclear()": "PATH_CLEAR",
   "path_blocked()": "PATH_BLOCKED",
-  "pathblocked()": "PATH_BLOCKED"
+  "pathblocked()": "PATH_BLOCKED",
+  "path_left()": "PATH_LEFT",
+  "pathleft()": "PATH_LEFT",
+  "path_right()": "PATH_RIGHT",
+  "pathright()": "PATH_RIGHT"
 };
 
 export function codeToBlocks(sourceText, levelRules = {}) {
