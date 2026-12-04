@@ -43,6 +43,9 @@ export function playSfx(kind) {
   else if (kind === "PULSE") {
     playTone(587.33, "sine", 0.14, 0.09, 0);
     playTone(880, "sine", 0.18, 0.09, 0.08);
+  } else if (kind === "PULSE_OFF") {
+    playTone(880, "sine", 0.12, 0.08, 0);
+    playTone(587.33, "sine", 0.16, 0.08, 0.07);
   } else if (kind === "KEYCARD") {
     playTone(660, "triangle", 0.1, 0.09, 0);
     playTone(990, "triangle", 0.16, 0.09, 0.07);

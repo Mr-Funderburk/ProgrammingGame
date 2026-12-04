@@ -80,10 +80,13 @@ export function checkWinCondition(sim) {
   let totalGoals = 0;
   for (let y = 0; y < sim.gridSize; y++) {
     for (let x = 0; x < sim.gridSize; x++) {
-      if (sim.boardGrid[y][x].t === 9) totalGoals++;
+      if (sim.boardGrid[y][x].t === 9) {
+        totalGoals++;
+        if (!sim.activatedGoals.has(`${x},${y}`)) return false;
+      }
     }
   }
-  return totalGoals > 0 && sim.activatedGoals.size >= totalGoals;
+  return totalGoals > 0;
 }
 
 function evaluateCondition(sim, sensorType) {
@@ -266,10 +269,17 @@ function executeAtomicCommand(sim, cmd, index, loopTag, onStatus) {
   if (cmd === "PULSE") {
     const curCell = boardGrid[rover.y][rover.x];
     if (curCell && curCell.t === 9) {
-      sim.activatedGoals.add(`${rover.x},${rover.y}`);
+      const goalKey = `${rover.x},${rover.y}`;
       rover.pulseTime = performance.now();
-      playSfx("PULSE");
-      onStatus(`Step ${index + 1}${loopTag}: Beacon Pad at (${rover.x}, ${rover.y}) ACTIVATED!`, "running");
+      if (sim.activatedGoals.has(goalKey)) {
+        sim.activatedGoals.delete(goalKey);
+        playSfx("PULSE_OFF");
+        onStatus(`Step ${index + 1}${loopTag}: Beacon Pad at (${rover.x}, ${rover.y}) DEACTIVATED.`, "running");
+      } else {
+        sim.activatedGoals.add(goalKey);
+        playSfx("PULSE");
+        onStatus(`Step ${index + 1}${loopTag}: Beacon Pad at (${rover.x}, ${rover.y}) ACTIVATED!`, "running");
+      }
       return true;
     }
     triggerBump(rover);
@@ -353,8 +363,13 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
 
   const runtimeQueue = [...plan];
 
+  const finishOrContinue = () => {
+    if (runtimeQueue.length > 0) return "CONTINUE";
+    return checkWinCondition(sim) ? "WIN" : "DONE";
+  };
+
   return function stepNext() {
-    if (runtimeQueue.length === 0) return "DONE";
+    if (runtimeQueue.length === 0) return checkWinCondition(sim) ? "WIN" : "DONE";
 
     const op = runtimeQueue.shift();
     sim.activeStackLabel = op.label;
@@ -364,8 +379,7 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
       const ok = executeAtomicCommand(sim, op.cmd, op.mainIdx, ` (${op.label})`, onStatus);
       onUpdateUI();
       if (!ok) return "ERROR";
-      if (checkWinCondition(sim)) return "WIN";
-      return runtimeQueue.length === 0 ? "DONE" : "CONTINUE";
+      return finishOrContinue();
     }
 
     if (op.kind === "COND") {
@@ -383,7 +397,7 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
         onStatus(`${op.label} → FALSE (skipped).`, "running");
       }
       onUpdateUI();
-      return runtimeQueue.length === 0 ? "DONE" : "CONTINUE";
+      return finishOrContinue();
     }
 
     if (op.kind === "UNTIL") {
@@ -391,7 +405,7 @@ export function buildStepExecutor({ sim, programQueue, functionF1Body, functionF
       if (stopNow || op.body.length === 0) {
         onStatus(`${op.label} → Condition met! Exiting loop.`, "running");
         onUpdateUI();
-        return runtimeQueue.length === 0 ? "DONE" : "CONTINUE";
+        return finishOrContinue();
       }
       if (sim.stepsExecuted > 160) {
         onStatus("Repeat Until halted after 160 steps to prevent an infinite loop.", "error");

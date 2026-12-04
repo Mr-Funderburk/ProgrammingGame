@@ -829,7 +829,7 @@ function runFullProgram() {
       if (checkWinCondition(sim)) {
         handleMissionVictory();
       } else {
-        setStatus("Program finished, but not all Beacon Pads were pulsed.", "error");
+        setStatus("Program finished, but not all Beacon Pads are on.", "error");
       }
     } else {
       runTimer = setTimeout(tick, Math.max(110, 440 / sim.execSpeed));
@@ -873,7 +873,7 @@ function stepSingleInstruction() {
     if (checkWinCondition(sim)) {
       handleMissionVictory();
     } else {
-      setStatus("End of program reached — Beacon Pad not activated.", "error");
+      setStatus("End of program reached — not all Beacon Pads are on.", "error");
     }
   }
 }
