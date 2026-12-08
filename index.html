@@ -181,7 +181,15 @@
         <div id="f1Section" class="function-container is-hidden">
           <div class="queue-header">
             <span class="f1-label">&#402; Function F1 Definition</span>
-            <button type="button" id="btnTargetF1" class="target-pill f1-target">Edit F1</button>
+            <button type="button" id="btnClearF1" class="section-clear-btn" title="Clear Function F1 blocks" aria-label="Clear Function F1 blocks">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+              </svg>
+            </button>
           </div>
           <div id="f1List" class="subroutine-list"></div>
         </div>
@@ -189,18 +197,34 @@
         <div id="f2Section" class="function-container f2-container is-hidden">
           <div class="queue-header">
             <span class="f2-label">&#402; Function F2 Definition</span>
-            <button type="button" id="btnTargetF2" class="target-pill f2-target">Edit F2</button>
+            <button type="button" id="btnClearF2" class="section-clear-btn" title="Clear Function F2 blocks" aria-label="Clear Function F2 blocks">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+              </svg>
+            </button>
           </div>
           <div id="f2List" class="subroutine-list"></div>
         </div>
 
         <!-- MAIN PROGRAM QUEUE -->
-        <div class="queue-section">
+        <div id="mainSection" class="queue-section">
           <div class="queue-header">
             <span>Main Program Sequence</span>
             <div class="queue-header-controls">
               <span id="queueCountLabel">0 blocks</span>
-              <button type="button" id="btnTargetMain" class="target-pill active-target">Edit Main</button>
+              <button type="button" id="btnClearMain" class="section-clear-btn" title="Clear Main sequence blocks" aria-label="Clear Main sequence blocks">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path>
+                  <path d="M14 11v6"></path>
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+              </button>
             </div>
           </div>
           <div id="queueList" class="queue-list" role="list"></div>

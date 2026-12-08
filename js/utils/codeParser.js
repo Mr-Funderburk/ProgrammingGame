@@ -83,15 +83,15 @@ const TEXT_TO_CMD = {
 };
 
 const TEXT_TO_COND = {
-  "on_cyan()": "ON_SENSOR", "oncyan()": "ON_SENSOR",
-  "on_sensor()": "ON_SENSOR", "onsensor()": "ON_SENSOR",
-  "on_beacon()": "AT_BEACON", "onbeacon()": "AT_BEACON",
-  "at_beacon()": "AT_BEACON", "atbeacon()": "AT_BEACON",
-  "has_keycard()": "HAS_KEYCARD", "haskeycard()": "HAS_KEYCARD",
-  "path_clear()": "PATH_CLEAR", "pathclear()": "PATH_CLEAR",
-  "path_blocked()": "PATH_BLOCKED", "pathblocked()": "PATH_BLOCKED",
-  "path_left()": "PATH_LEFT", "pathleft()": "PATH_LEFT",
-  "path_right()": "PATH_RIGHT", "pathright()": "PATH_RIGHT"
+  "on_cyan()": "ON_SENSOR",           "oncyan()": "ON_SENSOR",
+  "on_sensor()": "ON_SENSOR",         "onsensor()": "ON_SENSOR",
+  "on_beacon()": "AT_BEACON",         "onbeacon()": "AT_BEACON",
+  "at_beacon()": "AT_BEACON",         "atbeacon()": "AT_BEACON",
+  "has_keycard()": "HAS_KEYCARD",     "haskeycard()": "HAS_KEYCARD",
+  "path_clear()": "PATH_CLEAR",       "pathclear()": "PATH_CLEAR",
+  "path_blocked()": "PATH_BLOCKED",   "pathblocked()": "PATH_BLOCKED",
+  "path_left()": "PATH_LEFT",         "pathleft()": "PATH_LEFT",
+  "path_right()": "PATH_RIGHT",       "pathright()": "PATH_RIGHT"
 };
 
 export function codeToBlocks(sourceText, levelRules = {}) {

@@ -91,11 +91,12 @@ const btnRepeatUntilCmd = document.getElementById("btnRepeatUntilCmd");
 
 const f1SectionEl = document.getElementById("f1Section");
 const f1ListEl = document.getElementById("f1List");
-const btnTargetF1 = document.getElementById("btnTargetF1");
+const btnClearF1 = document.getElementById("btnClearF1");
 const f2SectionEl = document.getElementById("f2Section");
 const f2ListEl = document.getElementById("f2List");
-const btnTargetF2 = document.getElementById("btnTargetF2");
-const btnTargetMain = document.getElementById("btnTargetMain");
+const btnClearF2 = document.getElementById("btnClearF2");
+const mainSectionEl = document.getElementById("mainSection");
+const btnClearMain = document.getElementById("btnClearMain");
 const queueListEl = document.getElementById("queueList");
 const queueCountLabelEl = document.getElementById("queueCountLabel");
 
@@ -398,13 +399,30 @@ function setActiveTarget(target) {
   const isMain = target === "MAIN";
   const isF1 = target === "F1";
   const isF2 = target === "F2";
-  btnTargetMain.classList.toggle("active-target", isMain);
-  btnTargetF1.classList.toggle("active-target", isF1);
-  btnTargetF2.classList.toggle("active-target", isF2);
   queueListEl.classList.toggle("selected-container", isMain);
   f1SectionEl.classList.toggle("selected-container", isF1);
   f2SectionEl.classList.toggle("selected-container", isF2);
   activeTargetBadgeEl.textContent = `TARGET: ${target}`;
+}
+
+function clearSection(target) {
+  if (isRunning) return;
+  if (stepCursor) stopExecutionLoop();
+  if (target === "F1") {
+    functionF1Body = [];
+  } else if (target === "F2") {
+    functionF2Body = [];
+  } else {
+    programQueue = [];
+  }
+  persistCurrentProgram();
+  renderQueue();
+  updateStateMonitor();
+  if (editorMode === "TEXT") {
+    syncBlocksToText();
+  }
+  const label = target === "F1" ? "Function F1" : target === "F2" ? "Function F2" : "Main sequence";
+  setStatus(`${label} cleared.`, "neutral");
 }
 
 function addCommand(cmd) {
@@ -558,7 +576,7 @@ function renderSequenceList(containerEl, listArr, listTarget = "MAIN") {
     empty.className = "queue-empty";
     empty.textContent = isMainQueue
       ? "No commands queued yet. Click commands above to build your algorithm."
-      : "Empty subroutine. Click 'Edit F1' or 'Edit F2' then add commands.";
+      : "Empty subroutine. Click this box to activate, then add commands.";
     containerEl.appendChild(empty);
     return;
   }
@@ -735,6 +753,9 @@ function renderQueue() {
     renderSequenceList(f1ListEl, functionF1Body, "F1");
     renderSequenceList(f2ListEl, functionF2Body, "F2");
   }
+  btnClearMain.disabled = isRunning || programQueue.length === 0;
+  btnClearF1.disabled = isRunning || functionF1Body.length === 0;
+  btnClearF2.disabled = isRunning || functionF2Body.length === 0;
   const total = countTotalBlocks();
   queueCountLabelEl.textContent = `${total} block${total === 1 ? "" : "s"}`;
 }
@@ -1147,9 +1168,22 @@ function init() {
   btnCondCmd.addEventListener("click", () => addContainerBlock("COND"));
   btnRepeatUntilCmd.addEventListener("click", () => addContainerBlock("UNTIL"));
 
-  btnTargetMain.addEventListener("click", () => setActiveTarget("MAIN"));
-  btnTargetF1.addEventListener("click", () => setActiveTarget("F1"));
-  btnTargetF2.addEventListener("click", () => setActiveTarget("F2"));
+  mainSectionEl.addEventListener("click", () => setActiveTarget("MAIN"));
+  f1SectionEl.addEventListener("click", () => setActiveTarget("F1"));
+  f2SectionEl.addEventListener("click", () => setActiveTarget("F2"));
+
+  btnClearMain.addEventListener("click", (e) => {
+    e.stopPropagation();
+    clearSection("MAIN");
+  });
+  btnClearF1.addEventListener("click", (e) => {
+    e.stopPropagation();
+    clearSection("F1");
+  });
+  btnClearF2.addEventListener("click", (e) => {
+    e.stopPropagation();
+    clearSection("F2");
+  });
 
   document.querySelectorAll(".speed-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
