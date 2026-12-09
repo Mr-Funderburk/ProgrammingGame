@@ -14,12 +14,15 @@ import {
   checkWinCondition,
   buildStepExecutor
 } from "./engine/simulation.js";
-import { playSfx, toggleSound } from "./utils/audio.js";
+import { playSfx, setSoundEnabled, toggleSound } from "./utils/audio.js";
 import {
   loadProgressData,
   saveLevelStars,
   saveLevelProgram,
-  copyToClipboard
+  copyToClipboard,
+  loadSettings,
+  saveSettings,
+  clearProgressData
 } from "./utils/storage.js";
 import { blocksToCode, codeToBlocks } from "./utils/codeParser.js";
 
@@ -60,10 +63,19 @@ const codeSyntaxErrorEl = document.getElementById("codeSyntaxError");
 // DOM REFERENCES
 // =========================================================================
 const levelSelectEl = document.getElementById("levelSelect");
+const btnPrevLevel = document.getElementById("btnPrevLevel");
+const btnNextLevel = document.getElementById("btnNextLevel");
 const boardGridTitleEl = document.getElementById("boardGridTitle");
 const missionStarBadgeEl = document.getElementById("missionStarBadge");
 const totalStarsLabelEl = document.getElementById("totalStarsLabel");
 const missionHintEl = document.getElementById("missionHint");
+const mobileHudParEl = document.getElementById("mobileHudPar");
+const mobileHudStepsEl = document.getElementById("mobileHudSteps");
+const mobileHudGoalsEl = document.getElementById("mobileHudGoals");
+const btnMobileHint = document.getElementById("btnMobileHint");
+const mobileHintPopoverEl = document.getElementById("mobileHintPopover");
+const mobileHintTextEl = document.getElementById("mobileHintText");
+const mobileTelemetryTextEl = document.getElementById("mobileTelemetryText");
 
 const isoCanvasEl = document.getElementById("isoCanvas");
 const btnRotateLeft = document.getElementById("btnRotateLeft");
@@ -91,9 +103,11 @@ const btnRepeatUntilCmd = document.getElementById("btnRepeatUntilCmd");
 
 const f1SectionEl = document.getElementById("f1Section");
 const f1ListEl = document.getElementById("f1List");
+const f1CountBadgeEl = document.getElementById("f1CountBadge");
 const btnClearF1 = document.getElementById("btnClearF1");
 const f2SectionEl = document.getElementById("f2Section");
 const f2ListEl = document.getElementById("f2List");
+const f2CountBadgeEl = document.getElementById("f2CountBadge");
 const btnClearF2 = document.getElementById("btnClearF2");
 const mainSectionEl = document.getElementById("mainSection");
 const btnClearMain = document.getElementById("btnClearMain");
@@ -104,6 +118,7 @@ const btnRun = document.getElementById("btnRun");
 const btnStep = document.getElementById("btnStep");
 const btnReset = document.getElementById("btnReset");
 const btnClear = document.getElementById("btnClear");
+const btnMobileSpeed = document.getElementById("btnMobileSpeed");
 const statusBannerEl = document.getElementById("statusBanner");
 
 const guideModalEl = document.getElementById("guideModal");
@@ -116,7 +131,29 @@ const btnCloseProgress = document.getElementById("btnCloseProgress");
 const progressSummaryHeaderEl = document.getElementById("progressSummaryHeader");
 const progressListEl = document.getElementById("progressList");
 const btnCopyProgressReport = document.getElementById("btnCopyProgressReport");
-const btnToggleSound = document.getElementById("btnToggleSound");
+
+const settingsModalEl = document.getElementById("settingsModal");
+const btnOpenSettings = document.getElementById("btnOpenSettings");
+const btnCloseSettings = document.getElementById("btnCloseSettings");
+const btnSettingsSound = document.getElementById("btnSettingsSound");
+const btnSettingsColorblind = document.getElementById("btnSettingsColorblind");
+const btnSettingsResetProgress = document.getElementById("btnSettingsResetProgress");
+const settingsResetConfirmRowEl = document.getElementById("settingsResetConfirmRow");
+const btnSettingsConfirmReset = document.getElementById("btnSettingsConfirmReset");
+const btnSettingsCancelReset = document.getElementById("btnSettingsCancelReset");
+const settingsFeedbackEl = document.getElementById("settingsFeedback");
+
+const mobileDrawerEl = document.getElementById("mobileDrawer");
+const btnMobileMenu = document.getElementById("btnMobileMenu");
+const btnCloseMobileDrawer = document.getElementById("btnCloseMobileDrawer");
+const btnDrawerStars = document.getElementById("btnDrawerStars");
+const btnDrawerBuilder = document.getElementById("btnDrawerBuilder");
+const btnDrawerGuide = document.getElementById("btnDrawerGuide");
+const btnDrawerSettings = document.getElementById("btnDrawerSettings");
+const drawerStarsLabelEl = document.getElementById("drawerStarsLabel");
+const btnOpenBuilderEl = document.getElementById("btnOpenBuilder");
+
+const userSettings = loadSettings();
 
 const victoryModalEl = document.getElementById("victoryModal");
 const victoryStarsDisplayEl = document.getElementById("victoryStarsDisplay");
@@ -216,16 +253,21 @@ function persistCurrentProgram() {
   saveLevelProgram(savedPrograms, levels[currentLevelIndex], programQueue, functionF1Body, functionF2Body);
 }
 
+function countSequenceBlocks(list) {
+  let sum = 0;
+  for (const item of list) {
+    sum += 1;
+    if (item && Array.isArray(item.body)) sum += countSequenceBlocks(item.body);
+  }
+  return sum;
+}
+
 function countTotalBlocks() {
-  const countList = (list) => {
-    let sum = 0;
-    for (const item of list) {
-      sum += 1;
-      if (item && Array.isArray(item.body)) sum += countList(item.body);
-    }
-    return sum;
-  };
-  return countList(programQueue) + countList(functionF1Body) + countList(functionF2Body);
+  return (
+    countSequenceBlocks(programQueue) +
+    countSequenceBlocks(functionF1Body) +
+    countSequenceBlocks(functionF2Body)
+  );
 }
 
 function renderMissionStarBadge() {
@@ -233,6 +275,7 @@ function renderMissionStarBadge() {
   const earned = level.isCustom ? 0 : levelStars[level.id] || 0;
   const starStr = "★".repeat(earned) + "☆".repeat(3 - earned);
   missionStarBadgeEl.textContent = `PAR: ${level.parBlocks} BLOCKS • ${starStr}`;
+  mobileHudParEl.textContent = `PAR ${level.parBlocks} • ${starStr}`;
 }
 
 function renderTotalStarsHeader() {
@@ -241,7 +284,9 @@ function renderTotalStarsHeader() {
   for (const lvl of CURRICULUM_LEVELS) {
     earnedSum += levelStars[lvl.id] || 0;
   }
-  totalStarsLabelEl.textContent = `★ ${earnedSum} / ${curriculumCount * 3}`;
+  const starText = `${earnedSum} / ${curriculumCount * 3}`;
+  totalStarsLabelEl.textContent = `★ ${starText}`;
+  drawerStarsLabelEl.textContent = starText;
 }
 
 function populateLevelSelect() {
@@ -263,8 +308,13 @@ function loadLevel(index, clearQueue = true) {
   const level = levels[index];
   const gridSize = level.grid.length;
   levelSelectEl.value = index;
+  btnPrevLevel.disabled = index <= 0;
+  btnNextLevel.disabled = index >= levels.length - 1;
   boardGridTitleEl.innerHTML = `Isometric Telemetry Grid (${gridSize}&times;${gridSize})`;
   missionHintEl.textContent = level.hint;
+  mobileHintTextEl.textContent = level.hint;
+  mobileHintPopoverEl.classList.add("is-hidden");
+  btnMobileHint.setAttribute("aria-expanded", "false");
 
   btnLoopCmd.style.display = level.allowLoop ? "flex" : "none";
   btnCallF1Cmd.style.display = level.allowFunction ? "flex" : "none";
@@ -348,6 +398,8 @@ function updateStateMonitor() {
   valStackEl.textContent = activeStackLabel;
   stepCounterLabelEl.textContent = `STEP: ${stepsExecuted}`;
   valBlockCountEl.textContent = String(countTotalBlocks());
+  mobileHudStepsEl.textContent = `STEP ${stepsExecuted}`;
+  mobileHudGoalsEl.textContent = `${activatedGoals.size}/${totalGoals} ★`;
 
   const curCell = boardGrid[rover.y] && boardGrid[rover.y][rover.x];
   if (curCell) {
@@ -361,6 +413,7 @@ function updateStateMonitor() {
     };
     valSensorEl.textContent = typeNames[curCell.t] || `Level Z${curCell.h}`;
   }
+  mobileTelemetryTextEl.textContent = `Pos (${rover.x},${rover.y}) • Z${rover.z} • ${DIRECTIONS[rover.dir].name} • Key: ${valKeycardEl.textContent} • ${valSensorEl.textContent}`;
 }
 
 function setStatus(message, tone = "neutral", showNextBtn = false) {
@@ -399,10 +452,13 @@ function setActiveTarget(target) {
   const isMain = target === "MAIN";
   const isF1 = target === "F1";
   const isF2 = target === "F2";
+  mainSectionEl.classList.toggle("selected-container", isMain);
   queueListEl.classList.toggle("selected-container", isMain);
   f1SectionEl.classList.toggle("selected-container", isF1);
   f2SectionEl.classList.toggle("selected-container", isF2);
-  activeTargetBadgeEl.textContent = `TARGET: ${target}`;
+  if (editorMode === "BLOCKS") {
+    activeTargetBadgeEl.textContent = `TARGET: ${target}`;
+  }
 }
 
 function clearSection(target) {
@@ -756,6 +812,10 @@ function renderQueue() {
   btnClearMain.disabled = isRunning || programQueue.length === 0;
   btnClearF1.disabled = isRunning || functionF1Body.length === 0;
   btnClearF2.disabled = isRunning || functionF2Body.length === 0;
+  const f1Count = countSequenceBlocks(functionF1Body);
+  const f2Count = countSequenceBlocks(functionF2Body);
+  f1CountBadgeEl.textContent = `${f1Count} block${f1Count === 1 ? "" : "s"}`;
+  f2CountBadgeEl.textContent = `${f2Count} block${f2Count === 1 ? "" : "s"}`;
   const total = countTotalBlocks();
   queueCountLabelEl.textContent = `${total} block${total === 1 ? "" : "s"}`;
 }
@@ -1158,6 +1218,19 @@ function init() {
     loadLevel(Number(levelSelectEl.value) || 0, true);
   });
 
+  btnPrevLevel.addEventListener("click", () => {
+    if (currentLevelIndex > 0) loadLevel(currentLevelIndex - 1, true);
+  });
+  btnNextLevel.addEventListener("click", () => {
+    if (currentLevelIndex < levels.length - 1) loadLevel(currentLevelIndex + 1, true);
+  });
+
+  btnMobileHint.addEventListener("click", () => {
+    const isOpening = mobileHintPopoverEl.classList.contains("is-hidden");
+    mobileHintPopoverEl.classList.toggle("is-hidden", !isOpening);
+    btnMobileHint.setAttribute("aria-expanded", String(isOpening));
+  });
+
   document.querySelectorAll("[data-cmd]").forEach((btn) => {
     btn.addEventListener("click", () => addCommand(btn.getAttribute("data-cmd")));
   });
@@ -1185,12 +1258,24 @@ function init() {
     clearSection("F2");
   });
 
+  function setExecutionSpeed(speed) {
+    sim.execSpeed = speed;
+    document.querySelectorAll(".speed-btn").forEach((b) => {
+      b.classList.toggle("active-speed", Number(b.getAttribute("data-speed")) === speed);
+    });
+    btnMobileSpeed.textContent = `${speed}×`;
+  }
+
   document.querySelectorAll(".speed-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      sim.execSpeed = Number(btn.getAttribute("data-speed")) || 1;
-      document.querySelectorAll(".speed-btn").forEach((b) => b.classList.remove("active-speed"));
-      btn.classList.add("active-speed");
+      setExecutionSpeed(Number(btn.getAttribute("data-speed")) || 1);
     });
+  });
+
+  btnMobileSpeed.addEventListener("click", () => {
+    const speeds = [1, 2, 4];
+    const next = speeds[(speeds.indexOf(sim.execSpeed) + 1) % speeds.length];
+    setExecutionSpeed(next);
   });
 
   btnRun.addEventListener("click", runFullProgram);
@@ -1216,10 +1301,138 @@ function init() {
   btnZoomOut.addEventListener("click", () => renderer.setZoom(renderer.zoom - 0.15));
   btnZoomReset.addEventListener("click", () => renderer.resetView());
 
-  btnToggleSound.addEventListener("click", () => {
-    const enabled = toggleSound();
-    document.getElementById("soundIcon").innerHTML = enabled ? "&#128266;" : "&#128263;";
-    document.getElementById("soundText").textContent = enabled ? "Sound On" : "Muted";
+  // Settings Modal & Persistence
+  function applySettingsUI() {
+    setSoundEnabled(userSettings.soundEnabled);
+    btnSettingsSound.setAttribute("aria-pressed", String(userSettings.soundEnabled));
+    btnSettingsSound.textContent = userSettings.soundEnabled ? "On" : "Muted";
+
+    document.body.classList.toggle("colorblind-mode", userSettings.colorblindMode);
+    sim.colorblindMode = userSettings.colorblindMode;
+    btnSettingsColorblind.setAttribute("aria-pressed", String(userSettings.colorblindMode));
+    btnSettingsColorblind.textContent = userSettings.colorblindMode ? "On" : "Off";
+  }
+
+  function openSettingsModal() {
+    settingsResetConfirmRowEl.classList.add("is-hidden");
+    btnSettingsResetProgress.classList.remove("is-hidden");
+    settingsFeedbackEl.textContent = "";
+    if (!settingsModalEl.open) settingsModalEl.showModal();
+  }
+
+  applySettingsUI();
+  btnOpenSettings.addEventListener("click", openSettingsModal);
+  btnCloseSettings.addEventListener("click", () => settingsModalEl.close());
+
+  btnSettingsSound.addEventListener("click", () => {
+    userSettings.soundEnabled = toggleSound();
+    saveSettings(userSettings);
+    applySettingsUI();
+  });
+
+  btnSettingsColorblind.addEventListener("click", () => {
+    userSettings.colorblindMode = !userSettings.colorblindMode;
+    saveSettings(userSettings);
+    applySettingsUI();
+  });
+
+  btnSettingsResetProgress.addEventListener("click", () => {
+    btnSettingsResetProgress.classList.add("is-hidden");
+    settingsResetConfirmRowEl.classList.remove("is-hidden");
+  });
+
+  btnSettingsCancelReset.addEventListener("click", () => {
+    settingsResetConfirmRowEl.classList.add("is-hidden");
+    btnSettingsResetProgress.classList.remove("is-hidden");
+  });
+
+  btnSettingsConfirmReset.addEventListener("click", () => {
+    clearProgressData();
+    Object.keys(levelStars).forEach((k) => delete levelStars[k]);
+    Object.keys(savedPrograms).forEach((k) => delete savedPrograms[k]);
+    populateLevelSelect();
+    loadLevel(currentLevelIndex, true);
+    settingsResetConfirmRowEl.classList.add("is-hidden");
+    btnSettingsResetProgress.classList.remove("is-hidden");
+    settingsFeedbackEl.textContent = "All saved stars and programs have been deleted.";
+  });
+
+  // Mobile Offscreen Navigation Drawer (<dialog> + scroll-snap)
+  const drawerScroller = mobileDrawerEl.querySelector(".Drawer-scroller");
+  const drawerSheet = mobileDrawerEl.querySelector(".Drawer-sheet");
+
+  async function openMobileDrawer() {
+    if (mobileDrawerEl.open) return;
+    mobileDrawerEl.showModal();
+    if (!CSS.supports("scroll-initial-target", "nearest")) {
+      drawerScroller.scrollTo({ left: 0, behavior: "instant" });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    drawerScroller.scrollTo({ left: drawerSheet.offsetWidth, behavior: "auto" });
+  }
+
+  function closeMobileDrawer() {
+    if (!mobileDrawerEl.open) return;
+    drawerScroller.scrollTo({ left: 0, behavior: "auto" });
+  }
+
+  function closeMobileDrawerImmediate() {
+    if (!mobileDrawerEl.open) return;
+    mobileDrawerEl.close();
+    btnMobileMenu.setAttribute("aria-expanded", "false");
+  }
+
+  const drawerVisibleThreshold = 1 / Math.max(320, window.innerWidth);
+  const drawerObserver = new IntersectionObserver(
+    (entries) => {
+      const entry = entries.at(-1);
+      if (!entry) return;
+      if (entry.intersectionRatio < drawerVisibleThreshold && mobileDrawerEl.open) {
+        mobileDrawerEl.close();
+        btnMobileMenu.setAttribute("aria-expanded", "false");
+      } else if (entry.intersectionRatio >= 0.99 && mobileDrawerEl.open) {
+        btnMobileMenu.setAttribute("aria-expanded", "true");
+      }
+    },
+    { root: mobileDrawerEl, threshold: [drawerVisibleThreshold, 1] }
+  );
+  drawerObserver.observe(drawerSheet);
+
+  if (!CSS.supports("animation-timeline: scroll()")) {
+    drawerScroller.addEventListener("scroll", () => {
+      const w = Math.max(1, drawerSheet.offsetWidth);
+      const ratio = Math.min(1, Math.max(0, drawerScroller.scrollLeft / w));
+      mobileDrawerEl.style.setProperty("--drawer-backdrop", String(ratio));
+    });
+  }
+
+  btnMobileMenu.addEventListener("click", openMobileDrawer);
+  btnCloseMobileDrawer.addEventListener("click", closeMobileDrawer);
+  mobileDrawerEl.addEventListener("click", (e) => {
+    if (!drawerSheet.contains(e.target)) closeMobileDrawer();
+  });
+  mobileDrawerEl.addEventListener("cancel", (e) => {
+    if (e.cancelable) {
+      e.preventDefault();
+      closeMobileDrawer();
+    }
+  });
+
+  btnDrawerStars.addEventListener("click", () => {
+    closeMobileDrawerImmediate();
+    openProgressReportModal();
+  });
+  btnDrawerBuilder.addEventListener("click", () => {
+    closeMobileDrawerImmediate();
+    btnOpenBuilderEl.click();
+  });
+  btnDrawerGuide.addEventListener("click", () => {
+    closeMobileDrawerImmediate();
+    guideModalEl.classList.add("open");
+  });
+  btnDrawerSettings.addEventListener("click", () => {
+    closeMobileDrawerImmediate();
+    openSettingsModal();
   });
 
   btnOpenGuide.addEventListener("click", () => guideModalEl.classList.add("open"));
@@ -1245,12 +1458,14 @@ function init() {
       const r = dialog.getBoundingClientRect();
       return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };
-    let pressedOutside = false;
-    victoryModalEl.addEventListener("pointerdown", (e) => {
-      pressedOutside = isOutsideDialog(e, victoryModalEl);
-    });
-    victoryModalEl.addEventListener("pointerup", (e) => {
-      if (pressedOutside && isOutsideDialog(e, victoryModalEl)) closeVictoryModal();
+    document.querySelectorAll('dialog[closedby="any"]').forEach((dlg) => {
+      let pressedOutside = false;
+      dlg.addEventListener("pointerdown", (e) => {
+        pressedOutside = isOutsideDialog(e, dlg);
+      });
+      dlg.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutsideDialog(e, dlg)) dlg.close();
+      });
     });
   }
   btnCopyProgressReport.addEventListener("click", async () => {
@@ -1271,7 +1486,7 @@ function init() {
   window.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (victoryModalEl.open) return;
+    if (victoryModalEl.open || settingsModalEl.open || mobileDrawerEl.open) return;
     if (
       builderModal.isOpen() ||
       guideModalEl.classList.contains("open") ||
@@ -1303,6 +1518,9 @@ function init() {
   });
 
   window.addEventListener("resize", () => renderer.resize());
+  if ("ResizeObserver" in window && isoCanvasEl.parentElement) {
+    new ResizeObserver(() => renderer.resize()).observe(isoCanvasEl.parentElement);
+  }
 
   populateLevelSelect();
   renderer.resize();

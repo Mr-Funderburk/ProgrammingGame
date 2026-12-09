@@ -158,6 +158,7 @@ export class IsometricRenderer {
   render(simState, timestamp) {
     const { boardGrid, gridSize, rover, activatedGoals, hasKeycard } = simState;
     if (!boardGrid || !boardGrid.length) return;
+    this.colorblindMode = Boolean(simState.colorblindMode);
 
     const m = this.getIsoMetrics(gridSize);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -394,21 +395,22 @@ export class IsometricRenderer {
         ctx.lineTo(center.x, topY + halfH);
         ctx.lineTo(center.x - halfW, topY);
         ctx.closePath();
-        ctx.fillStyle = `rgba(16, 185, 129, ${0.22 + pulse * 0.12})`;
+        const cb = this.colorblindMode;
+        ctx.fillStyle = `rgba(${cb ? "14, 165, 233" : "16, 185, 129"}, ${0.22 + pulse * 0.12})`;
         ctx.fill();
-        ctx.strokeStyle = `rgba(110, 231, 183, ${0.65 + pulse * 0.3})`;
+        ctx.strokeStyle = `rgba(${cb ? "125, 211, 252" : "110, 231, 183"}, ${0.65 + pulse * 0.3})`;
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Wide radial emerald aura on the pad plane
+        // Wide radial aura on the pad plane
         ctx.save();
         ctx.translate(center.x, topY);
         ctx.scale(1, halfH / halfW);
         const haloRadius = m.tileW * (0.45 + pulse * 0.06);
         const halo = ctx.createRadialGradient(0, 0, m.tileW * 0.06, 0, 0, haloRadius);
-        halo.addColorStop(0, "rgba(167, 243, 208, 0.85)");
-        halo.addColorStop(0.45, `rgba(52, 211, 153, ${0.48 + pulse * 0.2})`);
-        halo.addColorStop(1, "rgba(16, 185, 129, 0)");
+        halo.addColorStop(0, cb ? "rgba(186, 230, 253, 0.88)" : "rgba(167, 243, 208, 0.85)");
+        halo.addColorStop(0.45, `rgba(${cb ? "56, 189, 248" : "52, 211, 153"}, ${0.48 + pulse * 0.2})`);
+        halo.addColorStop(1, `rgba(${cb ? "14, 165, 233" : "16, 185, 129"}, 0)`);
         ctx.fillStyle = halo;
         ctx.beginPath();
         ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
@@ -416,20 +418,20 @@ export class IsometricRenderer {
         ctx.restore();
 
         // Energized pad & bright center core with bloom
-        ctx.shadowColor = "#34d399";
+        ctx.shadowColor = cb ? "#38bdf8" : "#34d399";
         ctx.shadowBlur = 16 + pulse * 8;
         ctx.beginPath();
         ctx.ellipse(center.x, topY, m.tileW * 0.28, m.tileH * 0.28, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "#10b981";
+        ctx.fillStyle = cb ? "#0284c7" : "#10b981";
         ctx.fill();
-        ctx.strokeStyle = "#d1fae5";
+        ctx.strokeStyle = cb ? "#e0f2fe" : "#d1fae5";
         ctx.lineWidth = 2.4;
         ctx.stroke();
 
         ctx.shadowBlur = 10 + pulse * 6;
         ctx.beginPath();
         ctx.ellipse(center.x, topY, m.tileW * 0.14, m.tileH * 0.14, 0, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(236, 253, 245, ${0.8 + pulse * 0.2})`;
+        ctx.fillStyle = `rgba(${cb ? "224, 242, 254" : "236, 253, 245"}, ${0.8 + pulse * 0.2})`;
         ctx.fill();
 
         // Upward beacon light column
@@ -437,8 +439,9 @@ export class IsometricRenderer {
         const beamH = m.tileH * 0.95;
         const beamW = m.tileW * 0.2;
         const beamGrad = ctx.createLinearGradient(center.x, topY, center.x, topY - beamH);
-        beamGrad.addColorStop(0, `rgba(110, 231, 183, ${0.34 + pulse * 0.14})`);
-        beamGrad.addColorStop(1, "rgba(110, 231, 183, 0)");
+        const beamRgb = this.colorblindMode ? "56, 189, 248" : "110, 231, 183";
+        beamGrad.addColorStop(0, `rgba(${beamRgb}, ${0.34 + pulse * 0.14})`);
+        beamGrad.addColorStop(1, `rgba(${beamRgb}, 0)`);
         ctx.fillStyle = beamGrad;
         ctx.beginPath();
         ctx.moveTo(center.x - beamW, topY);
@@ -447,13 +450,26 @@ export class IsometricRenderer {
         ctx.lineTo(center.x - beamW * 0.55, topY - beamH);
         ctx.closePath();
         ctx.fill();
+
+        if (this.colorblindMode) {
+          ctx.strokeStyle = "#082f49";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(center.x - m.tileW * 0.08, topY);
+          ctx.lineTo(center.x - m.tileW * 0.02, topY + m.tileH * 0.08);
+          ctx.lineTo(center.x + m.tileW * 0.1, topY - m.tileH * 0.08);
+          ctx.stroke();
+        }
       } else {
         ctx.beginPath();
         ctx.ellipse(center.x, topY, m.tileW * 0.26, m.tileH * 0.26, 0, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(16, 185, 129, ${0.28 + pulse * 0.28})`;
+        ctx.fillStyle = this.colorblindMode
+          ? `rgba(56, 189, 248, ${0.22 + pulse * 0.24})`
+          : `rgba(16, 185, 129, ${0.28 + pulse * 0.28})`;
         ctx.fill();
-        ctx.strokeStyle = "#34d399";
+        ctx.strokeStyle = this.colorblindMode ? "#7dd3fc" : "#34d399";
         ctx.lineWidth = 2;
+        if (this.colorblindMode) ctx.setLineDash([4, 3]);
         ctx.stroke();
       }
       ctx.restore();
@@ -558,7 +574,9 @@ export class IsometricRenderer {
       // 1. Render plasma curtains & horizontal filaments for each segment
       segments.forEach(({ a, b }) => {
         if (!hasKeycard) {
-          ctx.fillStyle = `rgba(239, 68, 68, ${0.22 + pulse * 0.14})`;
+          ctx.fillStyle = this.colorblindMode
+            ? `rgba(249, 115, 22, ${0.28 + pulse * 0.16})`
+            : `rgba(239, 68, 68, ${0.22 + pulse * 0.14})`;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y - postH * 0.85);
           ctx.lineTo(b.x, b.y - postH * 0.85);
@@ -567,7 +585,7 @@ export class IsometricRenderer {
           ctx.closePath();
           ctx.fill();
 
-          ctx.strokeStyle = "#fca5a5";
+          ctx.strokeStyle = this.colorblindMode ? "#fdba74" : "#fca5a5";
           ctx.lineWidth = 1.4;
           [0.25, 0.52, 0.78].forEach((ratio) => {
             ctx.beginPath();
@@ -576,7 +594,7 @@ export class IsometricRenderer {
             ctx.stroke();
           });
         } else {
-          ctx.strokeStyle = "rgba(16, 185, 129, 0.5)";
+          ctx.strokeStyle = this.colorblindMode ? "rgba(56, 189, 248, 0.65)" : "rgba(16, 185, 129, 0.5)";
           ctx.lineWidth = 1.6;
           ctx.setLineDash([4, 3]);
           ctx.beginPath();
@@ -597,7 +615,9 @@ export class IsometricRenderer {
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = hasKeycard ? "#10b981" : "#ef4444";
+        ctx.fillStyle = hasKeycard
+          ? (this.colorblindMode ? "#38bdf8" : "#10b981")
+          : (this.colorblindMode ? "#f97316" : "#ef4444");
         ctx.beginPath();
         ctx.arc(pt.x, pt.y - postH * 0.86, postW * 0.36, 0, Math.PI * 2);
         ctx.fill();

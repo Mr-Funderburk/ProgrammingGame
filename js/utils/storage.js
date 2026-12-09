@@ -1,5 +1,34 @@
 const STORAGE_STARS_KEY = "roverlogic_stars_v1";
 const STORAGE_PROGRAMS_KEY = "roverlogic_programs_v1";
+const STORAGE_SETTINGS_KEY = "dronelogic_settings_v1";
+
+export function loadSettings() {
+  const defaults = { soundEnabled: true, colorblindMode: false };
+  try {
+    const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      soundEnabled: parsed?.soundEnabled !== false,
+      colorblindMode: Boolean(parsed?.colorblindMode)
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveSettings(settings) {
+  try {
+    localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {}
+}
+
+export function clearProgressData() {
+  try {
+    localStorage.removeItem(STORAGE_STARS_KEY);
+    localStorage.removeItem(STORAGE_PROGRAMS_KEY);
+  } catch {}
+}
 
 export function loadProgressData() {
   let levelStars = {};

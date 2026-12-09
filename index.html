@@ -14,48 +14,62 @@
   <!-- TOP HEADER -->
   <header class="app-header">
     <div class="brand-group">
-      <div class="brand-badge">DL</div>
-      <div>
-        <div class="brand-title">DroneLogic</div>
-        <div class="brand-subtitle">State &amp; Algorithmic Thinking Trainer</div>
-      </div>
+      <svg class="brand-drone-icon" width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <ellipse cx="8" cy="12" rx="4" ry="2.2" fill="#334155" stroke="#38bdf8" stroke-width="1.2"/>
+        <ellipse cx="24" cy="12" rx="4" ry="2.2" fill="#334155" stroke="#38bdf8" stroke-width="1.2"/>
+        <ellipse cx="8" cy="21" rx="4" ry="2.2" fill="#334155" stroke="#38bdf8" stroke-width="1.2"/>
+        <ellipse cx="24" cy="21" rx="4" ry="2.2" fill="#334155" stroke="#38bdf8" stroke-width="1.2"/>
+        <polygon points="16,5 25,16 16,25 7,16" fill="#f8fafc" stroke="#0f172a" stroke-width="1.4"/>
+        <polygon points="16,5 20.5,10.5 11.5,10.5" fill="#facc15"/>
+        <ellipse cx="16" cy="16" rx="4.2" ry="2.5" fill="#38bdf8"/>
+      </svg>
+      <div class="brand-title">Drone.exe</div>
     </div>
 
     <div class="header-center">
-      <div class="mission-selector-group">
-        <label for="levelSelect" class="mission-label">Mission</label>
+      <div class="mission-pill-bar">
+        <button type="button" id="btnPrevLevel" class="mission-nav-btn" title="Previous Mission" aria-label="Previous Mission">&#9664;</button>
         <select id="levelSelect" class="mission-select" aria-label="Select Mission"></select>
+        <button type="button" id="btnNextLevel" class="mission-nav-btn" title="Next Mission" aria-label="Next Mission">&#9654;</button>
       </div>
+    </div>
 
-      <div class="header-bottom-pills">
-        <button type="button" id="btnStarsReport" class="header-pill-btn star-pill" title="View Mission Star Summary">
-          <span id="totalStarsLabel">&#9733; 0 / 36</span>
+    <div class="header-right">
+      <div class="header-actions">
+        <button type="button" id="btnStarsReport" class="header-pill-btn star-pill" title="View Mission Star Summary" aria-label="Mission Stars">
+          <span id="totalStarsLabel">&#9733; 0 / 90</span>
         </button>
 
-        <div class="header-actions">
-          <button type="button" id="btnOpenBuilder" class="header-pill-btn" title="Design or Import Custom Levels" aria-label="Level Builder">
-            <span aria-hidden="true">&#128736;</span>
-            <span class="btn-label">Level Builder</span>
-          </button>
+        <button type="button" id="btnOpenBuilder" class="header-pill-btn" title="Design or Import Custom Levels" aria-label="Level Builder">
+          <span class="btn-icon" aria-hidden="true">&#128736;</span>
+          <span class="btn-label">Level Builder</span>
+        </button>
 
-          <button type="button" id="btnOpenGuide" class="header-pill-btn" title="Tile &amp; Block Reference Guide" aria-label="Guide">
-            <span aria-hidden="true">&#10067;</span>
-            <span class="btn-label">Guide</span>
-          </button>
+        <button type="button" id="btnOpenGuide" class="header-pill-btn" title="Tile &amp; Block Reference Guide" aria-label="Guide">
+          <span class="btn-icon" aria-hidden="true">&#10067;</span>
+          <span class="btn-label">Guide</span>
+        </button>
 
-          <button type="button" id="btnToggleSound" class="header-pill-btn" title="Toggle Sound Effects" aria-label="Toggle Sound">
-            <span id="soundIcon" aria-hidden="true">&#128266;</span>
-            <span id="soundText" class="btn-label">Sound On</span>
-          </button>
-        </div>
+        <button type="button" id="btnOpenSettings" class="header-pill-btn" title="Settings &amp; Preferences" aria-label="Settings">
+          <span class="btn-icon" aria-hidden="true">&#9881;</span>
+          <span class="btn-label">Settings</span>
+        </button>
       </div>
+
+      <button type="button" id="btnMobileMenu" class="mobile-menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="mobileDrawer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
     </div>
   </header>
 
   <!-- MAIN TWO-COLUMN WORKSPACE -->
   <main class="workspace">
     <!-- LEFT PANE: ISOMETRIC BOARD & LIVE STATE MONITOR -->
-    <section class="panel" aria-label="Game Board Display">
+    <section class="panel board-panel" aria-label="Game Board Display">
       <div class="panel-header">
         <span id="boardGridTitle" class="panel-title">Isometric Telemetry Grid (6&times;6)</span>
         <span id="missionStarBadge" class="non-interactive-tag">PAR: 4 BLOCKS &bull; &#9734;&#9734;&#9734;</span>
@@ -64,6 +78,20 @@
       <div class="board-wrapper">
         <div class="iso-canvas-container">
           <canvas id="isoCanvas"></canvas>
+
+          <div class="mobile-canvas-hud" aria-live="polite">
+            <span id="mobileHudPar" class="mobile-hud-pill">PAR 4 &bull; &#9734;&#9734;&#9734;</span>
+            <span id="mobileHudSteps" class="mobile-hud-pill">STEP 0</span>
+            <span id="mobileHudGoals" class="mobile-hud-pill">0/1 &#9733;</span>
+          </div>
+
+          <button type="button" id="btnMobileHint" class="mobile-hint-btn" title="Mission Hint &amp; Telemetry" aria-expanded="false">&#128161; Info</button>
+
+          <div id="mobileHintPopover" class="mobile-hint-popover is-hidden">
+            <div id="mobileHintText" class="mobile-hint-text"></div>
+            <div id="mobileTelemetryText" class="mobile-telemetry-text"></div>
+          </div>
+
           <div class="zoom-hud" role="group" aria-label="Canvas View Controls">
             <button type="button" id="btnRotateLeft" class="zoom-btn" title="Rotate View 90° Left (Q)">&#8630;</button>
             <button type="button" id="btnRotateRight" class="zoom-btn" title="Rotate View 90° Right (E)">&#8631;</button>
@@ -118,7 +146,7 @@
     </section>
 
     <!-- RIGHT PANE: ALGORITHM BUILDER & EXECUTION CONTROLS -->
-    <section class="panel" aria-label="Algorithm Builder">
+    <section class="panel builder-panel" aria-label="Algorithm Builder">
       <div class="panel-header">
         <div class="editor-mode-tabs" role="tablist" aria-label="Coding Mode">
           <button type="button" id="btnModeBlocks" class="mode-tab active-mode" role="tab" aria-selected="true">
@@ -136,98 +164,116 @@
         <!-- COMMAND PALETTE -->
         <div class="command-palette">
           <button type="button" class="cmd-btn cmd-forward" id="btnAddForward" data-cmd="FORWARD">
-            <span>&#9650; Move Forward</span>
+            <span class="cmd-label-full">&#9650; Move Forward</span>
+            <span class="cmd-label-short">+Fwd</span>
             <span class="cmd-shortcut">1</span>
           </button>
           <button type="button" class="cmd-btn cmd-jump" id="btnAddJump" data-cmd="JUMP">
-            <span>&#11014; Jump</span>
+            <span class="cmd-label-full">&#11014; Jump</span>
+            <span class="cmd-label-short">+Jump</span>
             <span class="cmd-shortcut">2</span>
           </button>
           <button type="button" class="cmd-btn cmd-turn" id="btnAddLeft" data-cmd="LEFT">
-            <span>&#8634; Turn Left</span>
+            <span class="cmd-label-full">&#8634; Turn Left</span>
+            <span class="cmd-label-short">+Left</span>
             <span class="cmd-shortcut">3</span>
           </button>
           <button type="button" class="cmd-btn cmd-turn" id="btnAddRight" data-cmd="RIGHT">
-            <span>&#8635; Turn Right</span>
+            <span class="cmd-label-full">&#8635; Turn Right</span>
+            <span class="cmd-label-short">+Right</span>
             <span class="cmd-shortcut">4</span>
           </button>
           <button type="button" class="cmd-btn cmd-pulse" id="btnAddPulse" data-cmd="PULSE">
-            <span>&#9673; Pulse Beacon</span>
+            <span class="cmd-label-full">&#9673; Pulse Beacon</span>
+            <span class="cmd-label-short">+Pulse</span>
             <span class="cmd-shortcut">5</span>
           </button>
           <button type="button" class="cmd-btn cmd-loop" id="btnLoopCmd">
-            <span>&#8635; Repeat Loop</span>
+            <span class="cmd-label-full">&#8635; Repeat Loop</span>
+            <span class="cmd-label-short">+Loop</span>
             <span class="cmd-shortcut">FOR</span>
           </button>
           <button type="button" class="cmd-btn cmd-func" id="btnCallF1Cmd">
-            <span>&#402; Call F1</span>
+            <span class="cmd-label-full">&#402; Call F1</span>
+            <span class="cmd-label-short">+F1</span>
             <span class="cmd-shortcut">SUB</span>
           </button>
           <button type="button" class="cmd-btn cmd-func-f2" id="btnCallF2Cmd">
-            <span>&#402; Call F2</span>
+            <span class="cmd-label-full">&#402; Call F2</span>
+            <span class="cmd-label-short">+F2</span>
             <span class="cmd-shortcut">SUB</span>
           </button>
           <button type="button" class="cmd-btn cmd-cond" id="btnCondCmd">
-            <span>&#9670; IF Sensor</span>
+            <span class="cmd-label-full">&#9670; IF Sensor</span>
+            <span class="cmd-label-short">+IF</span>
             <span class="cmd-shortcut">IF</span>
           </button>
           <button type="button" class="cmd-btn cmd-until" id="btnRepeatUntilCmd">
-            <span>&#8734; Repeat Until</span>
+            <span class="cmd-label-full">&#8734; Repeat Until</span>
+            <span class="cmd-label-short">+Until</span>
             <span class="cmd-shortcut">WHILE</span>
           </button>
         </div>
 
-        <!-- REUSABLE FUNCTION F1 & F2 SUBROUTINE CONTAINERS -->
-        <div id="f1Section" class="function-container is-hidden">
-          <div class="queue-header">
-            <span class="f1-label">&#402; Function F1 Definition</span>
-            <button type="button" id="btnClearF1" class="section-clear-btn" title="Clear Function F1 blocks" aria-label="Clear Function F1 blocks">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-                <path d="M10 11v6"></path>
-                <path d="M14 11v6"></path>
-                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-              </svg>
-            </button>
-          </div>
-          <div id="f1List" class="subroutine-list"></div>
-        </div>
-
-        <div id="f2Section" class="function-container f2-container is-hidden">
-          <div class="queue-header">
-            <span class="f2-label">&#402; Function F2 Definition</span>
-            <button type="button" id="btnClearF2" class="section-clear-btn" title="Clear Function F2 blocks" aria-label="Clear Function F2 blocks">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-                <path d="M10 11v6"></path>
-                <path d="M14 11v6"></path>
-                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-              </svg>
-            </button>
-          </div>
-          <div id="f2List" class="subroutine-list"></div>
-        </div>
-
-        <!-- MAIN PROGRAM QUEUE -->
-        <div id="mainSection" class="queue-section">
-          <div class="queue-header">
-            <span>Main Program Sequence</span>
-            <div class="queue-header-controls">
-              <span id="queueCountLabel">0 blocks</span>
-              <button type="button" id="btnClearMain" class="section-clear-btn" title="Clear Main sequence blocks" aria-label="Clear Main sequence blocks">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-                  <path d="M10 11v6"></path>
-                  <path d="M14 11v6"></path>
-                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-                </svg>
-              </button>
+        <div class="program-sections">
+          <!-- REUSABLE FUNCTION F1 & F2 SUBROUTINE CONTAINERS -->
+          <div id="f1Section" class="function-container is-hidden">
+            <div class="queue-header">
+              <span class="f1-label">&#402; Function F1</span>
+              <div class="queue-header-controls">
+                <span id="f1CountBadge" class="section-count-badge">0 blocks</span>
+                <button type="button" id="btnClearF1" class="section-clear-btn" title="Clear Function F1 blocks" aria-label="Clear Function F1 blocks">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                    <path d="M10 11v6"></path>
+                    <path d="M14 11v6"></path>
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                  </svg>
+                </button>
+              </div>
             </div>
+            <div id="f1List" class="subroutine-list"></div>
           </div>
-          <div id="queueList" class="queue-list" role="list"></div>
+
+          <div id="f2Section" class="function-container f2-container is-hidden">
+            <div class="queue-header">
+              <span class="f2-label">&#402; Function F2</span>
+              <div class="queue-header-controls">
+                <span id="f2CountBadge" class="section-count-badge">0 blocks</span>
+                <button type="button" id="btnClearF2" class="section-clear-btn" title="Clear Function F2 blocks" aria-label="Clear Function F2 blocks">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                    <path d="M10 11v6"></path>
+                    <path d="M14 11v6"></path>
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div id="f2List" class="subroutine-list"></div>
+          </div>
+
+          <!-- MAIN PROGRAM QUEUE -->
+          <div id="mainSection" class="queue-section">
+            <div class="queue-header">
+              <span>Main Program Sequence</span>
+              <div class="queue-header-controls">
+                <span id="queueCountLabel">0 blocks</span>
+                <button type="button" id="btnClearMain" class="section-clear-btn" title="Clear Main sequence blocks" aria-label="Clear Main sequence blocks">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                    <path d="M10 11v6"></path>
+                    <path d="M14 11v6"></path>
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div id="queueList" class="queue-list" role="list"></div>
+          </div>
         </div>
       </div>
 
@@ -283,7 +329,8 @@
         <button type="button" id="btnRun" class="exec-btn btn-run">&#9654; Run</button>
         <button type="button" id="btnStep" class="exec-btn">&#9197; Step</button>
         <button type="button" id="btnReset" class="exec-btn">&#8634; Reset</button>
-        <button type="button" id="btnClear" class="exec-btn">&#10005; Clear</button>
+        <button type="button" id="btnClear" class="exec-btn btn-clear-all">&#10005; Clear</button>
+        <button type="button" id="btnMobileSpeed" class="exec-btn mobile-speed-btn" title="Cycle Simulation Speed">1&times;</button>
       </div>
 
       <!-- STATUS TELEMETRY BANNER -->
@@ -452,7 +499,7 @@
         </div>
         <div class="victory-stat-chip">
           <span class="state-key">TOTAL STARS</span>
-          <span class="state-val" id="victoryStatTotalStars">&#9733; 0 / 36</span>
+          <span class="state-val" id="victoryStatTotalStars">&#9733; 0 / 90</span>
         </div>
       </div>
 
@@ -463,6 +510,81 @@
         <button type="button" id="btnVictoryReplay" class="exec-btn">&#8634; Replay</button>
         <button type="button" id="btnVictoryNext" class="exec-btn btn-run" autofocus>Next Mission &rarr;</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 5: SETTINGS & PREFERENCES -->
+  <dialog id="settingsModal" class="victory-dialog settings-dialog" closedby="any" aria-labelledby="settingsModalTitle">
+    <div class="modal-card settings-modal-card">
+      <div class="modal-header">
+        <h1 id="settingsModalTitle" class="modal-title">&#9881; Settings &amp; Preferences</h1>
+        <button type="button" id="btnCloseSettings" class="modal-close-btn">&#10005; Close</button>
+      </div>
+
+      <div class="settings-list">
+        <div class="settings-row">
+          <div class="settings-info">
+            <div class="settings-label">Sound Effects</div>
+            <div class="settings-desc">Play synthesized audio feedback for moves, pulses, and mission wins.</div>
+          </div>
+          <button type="button" id="btnSettingsSound" class="settings-toggle-btn" aria-pressed="true">On</button>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-info">
+            <div class="settings-label">Colorblind High-Contrast Mode</div>
+            <div class="settings-desc">Uses an Okabe-Ito inspired palette and extra symbol cues on blocks &amp; tiles.</div>
+          </div>
+          <button type="button" id="btnSettingsColorblind" class="settings-toggle-btn" aria-pressed="false">Off</button>
+        </div>
+
+        <div class="settings-row settings-danger-row">
+          <div class="settings-info">
+            <div class="settings-label">Reset Saved Progress</div>
+            <div class="settings-desc">Delete all earned mission stars and saved programs from this browser.</div>
+          </div>
+          <div class="settings-reset-controls">
+            <button type="button" id="btnSettingsResetProgress" class="settings-danger-btn">Delete Progress</button>
+            <div id="settingsResetConfirmRow" class="settings-confirm-row is-hidden">
+              <button type="button" id="btnSettingsConfirmReset" class="settings-danger-btn is-armed">Confirm</button>
+              <button type="button" id="btnSettingsCancelReset" class="exec-btn settings-cancel-btn">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="settingsFeedback" class="builder-feedback"></div>
+    </div>
+  </dialog>
+
+  <!-- MOBILE OFFSCREEN NAVIGATION DRAWER -->
+  <dialog class="Drawer" id="mobileDrawer" aria-label="Menu drawer">
+    <div class="Drawer-scroller">
+      <nav class="Drawer-sheet">
+        <div class="drawer-header">
+          <span class="drawer-brand">Drone.exe</span>
+          <button type="button" id="btnCloseMobileDrawer" class="modal-close-btn" aria-label="Close menu" autofocus>&#10005;</button>
+        </div>
+        <div class="drawer-nav-list">
+          <button type="button" id="btnDrawerStars" class="drawer-nav-btn">
+            <span aria-hidden="true">&#9733;</span>
+            <span>Mission Progress</span>
+            <span id="drawerStarsLabel" class="drawer-meta-tag">0 / 90</span>
+          </button>
+          <button type="button" id="btnDrawerBuilder" class="drawer-nav-btn">
+            <span aria-hidden="true">&#128736;</span>
+            <span>Level Builder</span>
+          </button>
+          <button type="button" id="btnDrawerGuide" class="drawer-nav-btn">
+            <span aria-hidden="true">&#10067;</span>
+            <span>Field Guide</span>
+          </button>
+          <button type="button" id="btnDrawerSettings" class="drawer-nav-btn">
+            <span aria-hidden="true">&#9881;</span>
+            <span>Settings</span>
+          </button>
+        </div>
+      </nav>
     </div>
   </dialog>
 </body>

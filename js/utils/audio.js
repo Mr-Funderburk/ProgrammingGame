@@ -5,6 +5,11 @@ export function isSoundEnabled() {
   return soundEnabled;
 }
 
+export function setSoundEnabled(enabled) {
+  soundEnabled = Boolean(enabled);
+  return soundEnabled;
+}
+
 export function toggleSound() {
   soundEnabled = !soundEnabled;
   return soundEnabled;
