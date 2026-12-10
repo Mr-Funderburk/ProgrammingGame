@@ -598,6 +598,9 @@ select.mission-select option {
   gap: 0.45rem;
   transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+
+  background-color: var(--bg-panel-elevated);
+  border-left: 6px solid #0f0;
 }
 
 .cmd-btn:hover:not(:disabled) {
@@ -613,34 +616,44 @@ select.mission-select option {
   cursor: not-allowed;
 }
 
-.cmd-forward { background-color: var(--cmd-forward); }
+/* .cmd-forward { background-color: var(--cmd-forward); } */
+.cmd-forward { border-color: var(--cmd-forward); }
 .cmd-forward:hover:not(:disabled) { background-color: var(--cmd-forward-hover); }
 
-.cmd-jump { background-color: var(--cmd-jump); }
+/* .cmd-jump { background-color: var(--cmd-jump); } */
+.cmd-jump { border-color: var(--cmd-jump); }
 .cmd-jump:hover:not(:disabled) { background-color: var(--cmd-jump-hover); }
 
-.cmd-turn { background-color: var(--cmd-turn); }
+/* .cmd-turn { background-color: var(--cmd-turn); } */
+.cmd-turn { border-color: var(--cmd-turn); }
 .cmd-turn:hover:not(:disabled) { background-color: var(--cmd-turn-hover); }
 
-.cmd-pulse { background-color: var(--cmd-pulse); }
+/* .cmd-pulse { background-color: var(--cmd-pulse); } */
+.cmd-pulse { border-color: var(--cmd-pulse); }
 .cmd-pulse:hover:not(:disabled) { background-color: var(--cmd-pulse-hover); }
 
-.cmd-loop { background-color: var(--cmd-loop); }
+/* .cmd-loop { background-color: var(--cmd-loop); } */
+.cmd-loop { border-color: var(--cmd-loop); }
 .cmd-loop:hover:not(:disabled) { background-color: var(--cmd-loop-hover); }
 
-.cmd-func { background-color: var(--cmd-func); }
+/* .cmd-func { background-color: var(--cmd-func); } */
+.cmd-func { border-color: var(--cmd-func); }
 .cmd-func:hover:not(:disabled) { background-color: var(--cmd-func-hover); }
 
-.cmd-func-f2 { background-color: var(--cmd-func-f2); }
+/* .cmd-func-f2 { background-color: var(--cmd-func-f2); } */
+.cmd-func-f2 { border-color: var(--cmd-func-f2); }
 .cmd-func-f2:hover:not(:disabled) { background-color: var(--cmd-func-f2-hover); }
 
-.cmd-cond { background-color: var(--cmd-cond); }
+/* .cmd-cond { background-color: var(--cmd-cond); } */
+.cmd-cond { border-color: var(--cmd-cond); }
 .cmd-cond:hover:not(:disabled) { background-color: var(--cmd-cond-hover); }
 
-.cmd-until { background-color: var(--cmd-until); }
+/* .cmd-until { background-color: var(--cmd-until); } */
+.cmd-until { border-color: var(--cmd-until); }
 .cmd-until:hover:not(:disabled) { background-color: var(--cmd-until-hover); }
 
 .cmd-shortcut {
+  display: none;
   font-family: var(--font-mono);
   font-size: 0.68rem;
   background-color: rgba(0, 0, 0, 0.25);
@@ -1074,7 +1087,7 @@ select.mission-select option {
 
 .execution-bar {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1.5fr;
   gap: 0.45rem;
 }
 
@@ -1955,6 +1968,7 @@ select.mission-select option {
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
+  text-transform: uppercase;
 }
 
 .mode-tab:hover:not(.active-mode) {
@@ -2354,7 +2368,7 @@ select.mission-select option {
 
   .execution-bar {
     flex-shrink: 0;
-    grid-template-columns: 1.4fr 1fr 1fr auto;
+    grid-template-columns: 1fr 1fr 1.4fr auto;
     gap: 0.32rem;
   }
 
@@ -2384,3 +2398,5 @@ select.mission-select option {
     font-size: 0.73rem;
   }
 }
+
+.btn-clear-all {display: none !important;}
