@@ -96,7 +96,7 @@
             <button type="button" id="btnRotateLeft" class="zoom-btn" title="Rotate View 90° Left (Q)">&#8630;</button>
             <button type="button" id="btnRotateRight" class="zoom-btn" title="Rotate View 90° Right (E)">&#8631;</button>
             <button type="button" id="btnZoomOut" class="zoom-btn" title="Zoom Out (-)">&minus;</button>
-            <button type="button" id="btnZoomReset" class="zoom-btn" title="Reset View (100%, 0°)">100%</button>
+            <button type="button" id="btnZoomReset" class="zoom-btn" title="Reset View (130%, 0°)">130%</button>
             <button type="button" id="btnZoomIn" class="zoom-btn" title="Zoom In (+)">+</button>
           </div>
         </div>
@@ -155,6 +155,11 @@
           <button type="button" id="btnModeText" class="mode-tab" role="tab" aria-selected="false">
             &lt;/&gt; Text
           </button>
+        </div>
+        <div id="mobileProgramTabs" class="mobile-program-tabs is-hidden" role="group" aria-label="Program area">
+          <button type="button" class="mode-tab mobile-program-tab" data-program-target="F1" aria-label="Function F1" aria-pressed="false">F1</button>
+          <button type="button" class="mode-tab mobile-program-tab" data-program-target="F2" aria-label="Function F2" aria-pressed="false">F2</button>
+          <button type="button" class="mode-tab mobile-program-tab" data-program-target="MAIN" aria-label="Main program" aria-pressed="true">Main</button>
         </div>
         <span class="non-interactive-tag" id="activeTargetBadge">TARGET: MAIN</span>
       </div>

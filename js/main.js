@@ -48,7 +48,11 @@ let activeSubExecutionIndex = -1;
 let stepCursor = null;
 let dragState = null;
 let victoryModalTimer = null;
+let statusToastTimer = null;
+let statusToastFadeTimer = null;
 
+const STATUS_TOAST_DURATION_MS = 6000;
+const STATUS_TOAST_FADE_DURATION_MS = 500;
 
 let editorMode = "BLOCKS"; // "BLOCKS" | "TEXT"
 
@@ -110,6 +114,8 @@ const f2ListEl = document.getElementById("f2List");
 const f2CountBadgeEl = document.getElementById("f2CountBadge");
 const btnClearF2 = document.getElementById("btnClearF2");
 const mainSectionEl = document.getElementById("mainSection");
+const mobileProgramTabsEl = document.getElementById("mobileProgramTabs");
+const mobileProgramTabEls = mobileProgramTabsEl.querySelectorAll("[data-program-target]");
 const btnClearMain = document.getElementById("btnClearMain");
 const queueListEl = document.getElementById("queueList");
 const queueCountLabelEl = document.getElementById("queueCountLabel");
@@ -173,6 +179,7 @@ const btnVictoryNext = document.getElementById("btnVictoryNext");
 const renderer = new IsometricRenderer(isoCanvasEl, (zoom) => {
   btnZoomReset.textContent = `${Math.round(zoom * 100)}%`;
 });
+btnZoomReset.textContent = `${Math.round(renderer.zoom * 100)}%`;
 
 
 function hideSyntaxError() {
@@ -227,6 +234,7 @@ function switchEditorMode(targetMode) {
     btnModeText.classList.add("active-mode");
     blocksWorkspaceEl.classList.add("is-hidden");
     textWorkspaceEl.classList.remove("is-hidden");
+    mobileProgramTabsEl.classList.add("is-hidden");
     activeTargetBadgeEl.textContent = "MODE: PYTHON";
     codeEditorInputEl.focus();
   } else {
@@ -240,6 +248,7 @@ function switchEditorMode(targetMode) {
     btnModeBlocks.classList.add("active-mode");
     textWorkspaceEl.classList.add("is-hidden");
     blocksWorkspaceEl.classList.remove("is-hidden");
+    mobileProgramTabsEl.classList.toggle("is-hidden", !levels[currentLevelIndex].allowFunction);
     setActiveTarget(activeTarget);
     renderQueue();
   }
@@ -321,6 +330,7 @@ function loadLevel(index, clearQueue = true) {
   btnCallF2Cmd.style.display = level.allowFunction ? "flex" : "none";
   f1SectionEl.classList.toggle("is-hidden", !level.allowFunction);
   f2SectionEl.classList.toggle("is-hidden", !level.allowFunction);
+  mobileProgramTabsEl.classList.toggle("is-hidden", editorMode !== "BLOCKS" || !level.allowFunction);
   btnCondCmd.style.display = level.allowConditional ? "flex" : "none";
   btnRepeatUntilCmd.style.display = level.allowRepeatUntil ? "flex" : "none";
 
@@ -416,16 +426,49 @@ function updateStateMonitor() {
   mobileTelemetryTextEl.textContent = `Pos (${rover.x},${rover.y}) • Z${rover.z} • ${DIRECTIONS[rover.dir].name} • Key: ${valKeycardEl.textContent} • ${valSensorEl.textContent}`;
 }
 
+function clearStatusToastTimers() {
+  if (statusToastTimer !== null) {
+    clearTimeout(statusToastTimer);
+    statusToastTimer = null;
+  }
+  if (statusToastFadeTimer !== null) {
+    clearTimeout(statusToastFadeTimer);
+    statusToastFadeTimer = null;
+  }
+}
+
 function setStatus(message, tone = "neutral", showNextBtn = false) {
+  clearStatusToastTimers();
   statusBannerEl.className = "status-banner";
   if (tone === "success") statusBannerEl.classList.add("success");
   else if (tone === "error") statusBannerEl.classList.add("error");
   else if (tone === "running") statusBannerEl.classList.add("running");
+  if (tone === "error" && window.matchMedia("(max-width: 680px)").matches) {
+    statusBannerEl.classList.add("mobile-toast");
+  }
 
   statusBannerEl.innerHTML = "";
   const span = document.createElement("span");
   span.textContent = message;
   statusBannerEl.appendChild(span);
+
+  if (statusBannerEl.classList.contains("mobile-toast")) {
+    const dismissBtn = document.createElement("button");
+    dismissBtn.type = "button";
+    dismissBtn.className = "status-toast-dismiss";
+    dismissBtn.setAttribute("aria-label", "Dismiss message");
+    dismissBtn.textContent = "×";
+    statusBannerEl.appendChild(dismissBtn);
+
+    statusToastTimer = setTimeout(() => {
+      statusToastTimer = null;
+      statusBannerEl.classList.add("is-fading");
+      statusToastFadeTimer = setTimeout(() => {
+        statusToastFadeTimer = null;
+        statusBannerEl.classList.remove("mobile-toast", "is-fading");
+      }, STATUS_TOAST_FADE_DURATION_MS);
+    }, STATUS_TOAST_DURATION_MS);
+  }
 
   if (showNextBtn && currentLevelIndex < levels.length - 1) {
     const nextBtn = document.createElement("button");
@@ -436,6 +479,13 @@ function setStatus(message, tone = "neutral", showNextBtn = false) {
     statusBannerEl.appendChild(nextBtn);
   }
 }
+
+statusBannerEl.addEventListener("click", () => {
+  if (statusBannerEl.classList.contains("mobile-toast")) {
+    clearStatusToastTimers();
+    statusBannerEl.classList.remove("mobile-toast", "is-fading");
+  }
+});
 
 // =========================================================================
 // COMMAND QUEUE & DRAG/DROP BUILDER
@@ -456,6 +506,12 @@ function setActiveTarget(target) {
   queueListEl.classList.toggle("selected-container", isMain);
   f1SectionEl.classList.toggle("selected-container", isF1);
   f2SectionEl.classList.toggle("selected-container", isF2);
+  mobileProgramTabEls.forEach((tab) => {
+    const isSelected = tab.dataset.programTarget === target;
+    tab.classList.toggle("active", isSelected);
+    tab.classList.toggle("active-mode", isSelected);
+    tab.setAttribute("aria-pressed", String(isSelected));
+  });
   if (editorMode === "BLOCKS") {
     activeTargetBadgeEl.textContent = `TARGET: ${target}`;
   }
@@ -1240,6 +1296,10 @@ function init() {
   btnCallF2Cmd.addEventListener("click", () => addCommand("CALL_F2"));
   btnCondCmd.addEventListener("click", () => addContainerBlock("COND"));
   btnRepeatUntilCmd.addEventListener("click", () => addContainerBlock("UNTIL"));
+
+  mobileProgramTabEls.forEach((tab) => {
+    tab.addEventListener("click", () => setActiveTarget(tab.dataset.programTarget));
+  });
 
   mainSectionEl.addEventListener("click", () => setActiveTarget("MAIN"));
   f1SectionEl.addEventListener("click", () => setActiveTarget("F1"));

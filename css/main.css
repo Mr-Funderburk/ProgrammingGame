@@ -463,6 +463,10 @@ select.mission-select option {
   display: none;
 }
 
+.mobile-program-tabs {
+  display: none;
+}
+
 .program-sections {
   display: flex;
   flex-direction: column;
@@ -2113,6 +2117,8 @@ select.mission-select option {
   font-size: 0.76rem;
 }
 
+.status-toast-dismiss { display: none; }
+
 /* =====================================================================
    8. MOBILE WORKSPACE LAYOUT (<= 680px)
    ===================================================================== */
@@ -2273,6 +2279,43 @@ select.mission-select option {
     gap: 0.35rem;
   }
 
+  #activeTargetBadge {
+    display: none;
+  }
+
+  .mobile-program-tabs:not(.is-hidden) {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 0.18rem;
+    gap: 0.2rem;
+    flex-shrink: 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: 9px;
+    background-color: #090d16;
+  }
+
+  .mobile-program-tab {
+    padding: 0.22rem 0.9rem;
+    font-size: 0.68rem;
+  }
+
+  .mobile-program-tab.active {
+    background-color: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  }
+
+  .mobile-program-tab[data-program-target="F1"].active {
+    background-color: #4f46e5;
+    color: #e0e7ff;
+  }
+
+  .mobile-program-tab[data-program-target="F2"].active {
+    background-color: #0284c7;
+    color: #bae6fd;
+  }
+
   .program-sections {
     order: 1;
     flex: 1;
@@ -2281,21 +2324,10 @@ select.mission-select option {
     overflow: hidden;
   }
 
-  /* Collapse inactive programming sections on mobile; expand & scroll active section */
+  /* Show only the selected programming area so it can fill the available space. */
   #f1Section:not(.selected-container),
   #f2Section:not(.selected-container),
   #mainSection:not(.selected-container) {
-    flex: 0 0 auto;
-    min-height: 0;
-    padding: 0.28rem 0.5rem;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-sm);
-    background-color: rgba(15, 23, 42, 0.75);
-  }
-
-  #f1Section:not(.selected-container) > .subroutine-list,
-  #f2Section:not(.selected-container) > .subroutine-list,
-  #mainSection:not(.selected-container) > .queue-list {
     display: none;
   }
 
@@ -2306,6 +2338,7 @@ select.mission-select option {
     min-height: 0;
     display: flex;
     flex-direction: column;
+    /* padding: 0.38rem 0.5rem; */
   }
 
   #mainSection.selected-container {
@@ -2392,10 +2425,42 @@ select.mission-select option {
   }
 
   .status-banner {
+    display: none;
+  }
+
+  .status-banner.mobile-toast {
+    position: fixed;
+    right: 0.6rem;
+    bottom: calc(env(safe-area-inset-bottom) + 0.65rem);
+    left: 0.6rem;
+    z-index: 20;
+    display: flex;
+    min-height: 0;
+    padding: 0.65rem 0.75rem;
+    font-size: 0.78rem;
+    border-color: rgba(239, 68, 68, 0.7);
+    background-color: rgba(30, 41, 59, 0.97);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    transition: opacity 0.5s ease;
+    cursor: pointer;
+  }
+
+  .status-banner.mobile-toast.is-fading {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .status-toast-dismiss {
     flex-shrink: 0;
-    min-height: 32px;
-    padding: 0.28rem 0.55rem;
-    font-size: 0.73rem;
+    align-self: flex-start;
+    border: 0;
+    padding: 0 0.15rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
   }
 
   .queue-item {

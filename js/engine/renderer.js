@@ -1,12 +1,14 @@
 import { DIRECTIONS } from "../levels/curriculum.js";
 
+const DEFAULT_ZOOM = 1.3;
+
 export class IsometricRenderer {
   constructor(canvasEl, onZoomChange) {
     this.canvas = canvasEl;
     this.ctx = canvasEl.getContext("2d");
     this.onZoomChange = onZoomChange;
 
-    this.zoom = 1.0;
+    this.zoom = DEFAULT_ZOOM;
     this.viewRotation = 0; // 0 = 0°, 1 = 90° CW, 2 = 180°, 3 = 270° CW
     this.panOffsetX = 0;
     this.panOffsetY = 0;
@@ -24,7 +26,7 @@ export class IsometricRenderer {
   }
 
   setZoom(newZoom) {
-    this.zoom = Math.max(0.65, Math.min(2.25, Number(newZoom.toFixed(2))));
+    this.zoom = Math.max(0.65, Math.min(3.25, Number(newZoom.toFixed(2))));
     if (this.onZoomChange) this.onZoomChange(this.zoom);
   }
 
@@ -36,7 +38,7 @@ export class IsometricRenderer {
     this.panOffsetX = 0;
     this.panOffsetY = 0;
     this.viewRotation = 0;
-    this.setZoom(1.0);
+    this.setZoom(DEFAULT_ZOOM);
   }
 
   clampPanOffset() {
